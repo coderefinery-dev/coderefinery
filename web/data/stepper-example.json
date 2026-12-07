@@ -1,0 +1,2032 @@
+{
+  "schema": 1,
+  "captured_at": "2026-11-12T22:49:21Z",
+  "git_commit": "261dea907ec714b66e23597dcaa1a810db23a6d1",
+  "tool_version": "coderefinery v0.1.1-0.20261112224225-261dea907ec7+dirty",
+  "python": "3.12.3",
+  "capture_script": ".local/scratch/stepper/v3/capture.sh",
+  "sources_relative_to": ".local/scratch/stepper/v3/",
+  "stages": [
+    {
+      "key": "start",
+      "dir": ".local/scratch/stepper/v3/start",
+      "about": "Stage 0: an agent's first version: shipping() is complex, member_price() and bulk_price() are copies.",
+      "source_files": [
+        {
+          "path": "src/shop/pricing.py",
+          "text": "\"\"\"Discounts for loyal members and bulk orders.\"\"\"\n\n\ndef member_price(total, years):\n    if years >= 5:\n        return round(total * 0.85, 2)\n    if years >= 2:\n        return round(total * 0.90, 2)\n    return total\n\n\ndef bulk_price(subtotal, count):\n    if count >= 10:\n        return round(subtotal * 0.80, 2)\n    if count >= 5:\n        return round(subtotal * 0.95, 2)\n    return subtotal\n",
+          "source": "start/src/shop/pricing.py"
+        },
+        {
+          "path": "src/shop/quote.py",
+          "text": "\"\"\"Quotes: the cart total with discounts and shipping.\"\"\"\nfrom shop.pricing import bulk_price, member_price\n\n\ndef shipping(total, express, region):\n    if express:\n        if region == \"international\":\n            return 40\n        if region == \"remote\":\n            return 20\n        return 12\n    if total >= 100:\n        return 0\n    if region == \"international\":\n        return 25\n    if region == \"remote\":\n        return 15\n    return 5\n\n\ndef quote(items, years, express=False, region=\"domestic\"):\n    subtotal = bulk_price(sum(items), len(items))\n    total = member_price(subtotal, years)\n    return total + shipping(total, express, region)\n",
+          "source": "start/src/shop/quote.py"
+        }
+      ],
+      "test_files": [
+        {
+          "path": "tests/test_pricing.py",
+          "text": "from shop.pricing import bulk_price, member_price\n\n\ndef test_new_members_pay_full_price():\n    assert member_price(100, 0) == 100\n\n\ndef test_loyal_members_get_15_percent_off():\n    assert member_price(100, 6) == 85\n\n\ndef test_small_orders_get_no_bulk_discount():\n    assert bulk_price(40, 2) == 40\n\n\ndef test_bulk_orders_get_20_percent_off():\n    assert bulk_price(200, 12) == 160\n",
+          "source": "start/tests/test_pricing.py"
+        },
+        {
+          "path": "tests/test_quote.py",
+          "text": "from shop.quote import quote, shipping\n\n\ndef test_big_orders_ship_free():\n    assert shipping(150, False, \"domestic\") == 0\n\n\ndef test_small_domestic_order_pays_5():\n    assert shipping(20, False, \"domestic\") == 5\n\n\ndef test_quote_adds_shipping():\n    assert quote([10, 20], 0) == 35\n\n\ndef test_quote_returns_a_number():\n    assert quote([50, 60], 3) > 0\n",
+          "source": "start/tests/test_quote.py"
+        }
+      ],
+      "tests": {
+        "rows": [
+          {
+            "id": "tests/test_pricing.py::test_bulk_orders_get_20_percent_off",
+            "name": "test_bulk_orders_get_20_percent_off",
+            "file": "tests/test_pricing.py",
+            "status": "pass",
+            "line": 16,
+            "finding_id": null
+          },
+          {
+            "id": "tests/test_pricing.py::test_loyal_members_get_15_percent_off",
+            "name": "test_loyal_members_get_15_percent_off",
+            "file": "tests/test_pricing.py",
+            "status": "pass",
+            "line": 8,
+            "finding_id": null
+          },
+          {
+            "id": "tests/test_pricing.py::test_new_members_pay_full_price",
+            "name": "test_new_members_pay_full_price",
+            "file": "tests/test_pricing.py",
+            "status": "pass",
+            "line": 4,
+            "finding_id": "f90a265e"
+          },
+          {
+            "id": "tests/test_pricing.py::test_small_orders_get_no_bulk_discount",
+            "name": "test_small_orders_get_no_bulk_discount",
+            "file": "tests/test_pricing.py",
+            "status": "pass",
+            "line": 12,
+            "finding_id": "df8c0dfb"
+          },
+          {
+            "id": "tests/test_quote.py::test_big_orders_ship_free",
+            "name": "test_big_orders_ship_free",
+            "file": "tests/test_quote.py",
+            "status": "pass",
+            "line": 4,
+            "finding_id": null
+          },
+          {
+            "id": "tests/test_quote.py::test_quote_adds_shipping",
+            "name": "test_quote_adds_shipping",
+            "file": "tests/test_quote.py",
+            "status": "pass",
+            "line": 12,
+            "finding_id": null
+          },
+          {
+            "id": "tests/test_quote.py::test_quote_returns_a_number",
+            "name": "test_quote_returns_a_number",
+            "file": "tests/test_quote.py",
+            "status": "pass",
+            "line": 16,
+            "finding_id": "f3f811ee"
+          },
+          {
+            "id": "tests/test_quote.py::test_small_domestic_order_pays_5",
+            "name": "test_small_domestic_order_pays_5",
+            "file": "tests/test_quote.py",
+            "status": "pass",
+            "line": 8,
+            "finding_id": "1b747fe1"
+          }
+        ],
+        "source": "start/captures/export-json.out",
+        "line_source": "derived: line of `def <name>(` in the test file's text",
+        "finding_id_source": "start/captures/refine-json.out"
+      },
+      "pytest": {
+        "passed": 8,
+        "failed": 0,
+        "line": "8 passed in 0.01s",
+        "exit": 0,
+        "source": "start/captures/pytest.out",
+        "measure": {
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "source": "start/captures/01-measure.out"
+        }
+      },
+      "crap": {
+        "rows": [
+          {
+            "id": "1fe2b42c",
+            "name": "shipping",
+            "crap": 13.125,
+            "complexity": 7,
+            "coverage": 50,
+            "file": "src/shop/quote.py",
+            "start_line": 5,
+            "end_line": 18
+          },
+          {
+            "id": "b0a374aa",
+            "name": "bulk_price",
+            "crap": 3.0417,
+            "complexity": 3,
+            "coverage": 83.3333,
+            "file": "src/shop/pricing.py",
+            "start_line": 12,
+            "end_line": 17
+          },
+          {
+            "id": "0e798e2b",
+            "name": "member_price",
+            "crap": 3,
+            "complexity": 3,
+            "coverage": 100,
+            "file": "src/shop/pricing.py",
+            "start_line": 4,
+            "end_line": 9
+          },
+          {
+            "id": "0efd7c01",
+            "name": "quote",
+            "crap": 1,
+            "complexity": 1,
+            "coverage": 100,
+            "file": "src/shop/quote.py",
+            "start_line": 21,
+            "end_line": 24
+          }
+        ],
+        "rows_source": "start/captures/assay-crap-all-json.out",
+        "rows_note": "every function, listed with --set thresholds.crap=0.1",
+        "threshold": 10,
+        "functions": 4,
+        "offenders": 1,
+        "offender_ids": [
+          "1fe2b42c"
+        ],
+        "source": "start/captures/assay-json.out",
+        "text": "CRAP: 1 of 4 functions at CRAP ≥ 10.0\nID        CRAP  CC  Cov%  Function  Location\n1fe2b42c  13.1   7  50.0  shipping  src/shop/quote.py:5",
+        "text_source": "start/captures/02-assay.out"
+      },
+      "duplicates": {
+        "threshold": 0.8,
+        "pairs": [
+          {
+            "id": "0b2a7793",
+            "score": 1,
+            "a": {
+              "name": "member_price",
+              "file": "src/shop/pricing.py",
+              "start_line": 4,
+              "end_line": 9,
+              "nodes": 68
+            },
+            "b": {
+              "name": "bulk_price",
+              "file": "src/shop/pricing.py",
+              "start_line": 12,
+              "end_line": 17,
+              "nodes": 68
+            }
+          }
+        ],
+        "pair_count": 1,
+        "source": "start/captures/assay-json.out",
+        "closest": {
+          "id": "0b2a7793",
+          "score": 1,
+          "a": {
+            "name": "member_price",
+            "file": "src/shop/pricing.py",
+            "start_line": 4,
+            "end_line": 9,
+            "nodes": 68
+          },
+          "b": {
+            "name": "bulk_price",
+            "file": "src/shop/pricing.py",
+            "start_line": 12,
+            "end_line": 17,
+            "nodes": 68
+          }
+        },
+        "all_scored": [
+          {
+            "id": "0b2a7793",
+            "score": 1,
+            "a": {
+              "name": "member_price",
+              "file": "src/shop/pricing.py",
+              "start_line": 4,
+              "end_line": 9,
+              "nodes": 68
+            },
+            "b": {
+              "name": "bulk_price",
+              "file": "src/shop/pricing.py",
+              "start_line": 12,
+              "end_line": 17,
+              "nodes": 68
+            }
+          },
+          {
+            "id": "7479e985",
+            "score": 0.275,
+            "a": {
+              "name": "bulk_price",
+              "file": "src/shop/pricing.py",
+              "start_line": 12,
+              "end_line": 17,
+              "nodes": 68
+            },
+            "b": {
+              "name": "shipping",
+              "file": "src/shop/quote.py",
+              "start_line": 5,
+              "end_line": 18,
+              "nodes": 91
+            }
+          },
+          {
+            "id": "6687c3bb",
+            "score": 0.275,
+            "a": {
+              "name": "member_price",
+              "file": "src/shop/pricing.py",
+              "start_line": 4,
+              "end_line": 9,
+              "nodes": 68
+            },
+            "b": {
+              "name": "shipping",
+              "file": "src/shop/quote.py",
+              "start_line": 5,
+              "end_line": 18,
+              "nodes": 91
+            }
+          },
+          {
+            "id": "09014e22",
+            "score": 0.14754098360655737,
+            "a": {
+              "name": "bulk_price",
+              "file": "src/shop/pricing.py",
+              "start_line": 12,
+              "end_line": 17,
+              "nodes": 68
+            },
+            "b": {
+              "name": "quote",
+              "file": "src/shop/quote.py",
+              "start_line": 21,
+              "end_line": 24,
+              "nodes": 85
+            }
+          },
+          {
+            "id": "3005f2db",
+            "score": 0.14754098360655737,
+            "a": {
+              "name": "member_price",
+              "file": "src/shop/pricing.py",
+              "start_line": 4,
+              "end_line": 9,
+              "nodes": 68
+            },
+            "b": {
+              "name": "quote",
+              "file": "src/shop/quote.py",
+              "start_line": 21,
+              "end_line": 24,
+              "nodes": 85
+            }
+          },
+          {
+            "id": "241eb442",
+            "score": 0.1016949152542373,
+            "a": {
+              "name": "shipping",
+              "file": "src/shop/quote.py",
+              "start_line": 5,
+              "end_line": 18,
+              "nodes": 91
+            },
+            "b": {
+              "name": "quote",
+              "file": "src/shop/quote.py",
+              "start_line": 21,
+              "end_line": 24,
+              "nodes": 85
+            }
+          }
+        ],
+        "closest_source": "start/captures/assay-dry-all-json.out",
+        "closest_note": "every pair the scan scores, listed with --set thresholds.dry=0.01 (dry.min-lines 4, dry.min-nodes 20 still apply)",
+        "text": "Duplicates: 1 pairs at score ≥ 0.80\nID        Score  A                        B\n0b2a7793   1.00  src/shop/pricing.py:4-9  src/shop/pricing.py:12-17",
+        "text_source": "start/captures/02-assay.out"
+      },
+      "commands": [
+        {
+          "command": "coderefinery measure --suite unit --per-test --mutants -- pytest",
+          "exit": 0,
+          "stdout": "Measured snapshot 1, tree fa82f786d1c2\n\nProject  Suite  Runner  Action  Tests                          Layers\n.        unit   pytest  ran     8 passed, 0 failed, 0 skipped  results coverage footprints mutants\n\n. unit: mutants: 7 killed, 6 survived, 3 uncovered (13 run, 0 carried)\n",
+          "source": "start/captures/01-measure.out"
+        },
+        {
+          "command": "coderefinery assay",
+          "exit": 3,
+          "stdout": "assay · snapshot 1 · tree fa82f786d1c2\n\nCRAP: 1 of 4 functions at CRAP ≥ 10.0\nID        CRAP  CC  Cov%  Function  Location\n1fe2b42c  13.1   7  50.0  shipping  src/shop/quote.py:5\n\nDuplicates: 1 pairs at score ≥ 0.80\nID        Score  A                        B\n0b2a7793   1.00  src/shop/pricing.py:4-9  src/shop/pricing.py:12-17\n\nDuplicate JSX: 0 subtree pairs at score ≥ 0.80\n\nReact: 0 over a limit in 0 components and 0 hooks\n",
+          "source": "start/captures/02-assay.out"
+        },
+        {
+          "command": "coderefinery refine",
+          "exit": 3,
+          "stdout": "refine · snapshot 1 · tree fa82f786d1c2\n\nGaps: 6 survivors, 3 uncovered, 8 untested arms (python branch)\nID        Where                   Function                   Gap\n5eabca16  src/shop/pricing.py:5   shop.pricing/member_price  survived: >= -> >\nadaf8fcf  src/shop/pricing.py:7   shop.pricing/member_price  survived: >= -> >\nf69ff6f0  src/shop/pricing.py:8   shop.pricing/member_price  survived: * -> /\n5dc02248  src/shop/pricing.py:13  shop.pricing/bulk_price    survived: >= -> >\n3208fe95  src/shop/pricing.py:15  shop.pricing/bulk_price    survived: >= -> >\n6720f55c  src/shop/quote.py:12    shop.quote/shipping        survived: >= -> >\nc94c5e60  src/shop/pricing.py:15  shop.pricing/bulk_price    if count >= 5 · true arm never taken\n4cf6d14f  src/shop/pricing.py:16  shop.pricing/bulk_price    uncovered: * -> / · line never executed\n80b30ea2  src/shop/quote.py:6     shop.quote/shipping        if express · true arm never taken\n48e3cba5  src/shop/quote.py:7     shop.quote/shipping        uncovered: == -> != · line never executed\n3deaa065  src/shop/quote.py:7     shop.quote/shipping        if region == \"international\" · true arm never taken\na5805b0d  src/shop/quote.py:7     shop.quote/shipping        if region == \"international\" · false arm never taken\na08d49f9  src/shop/quote.py:9     shop.quote/shipping        uncovered: == -> != · line never executed\n6d332c3b  src/shop/quote.py:9     shop.quote/shipping        if region == \"remote\" · true arm never taken\n3b5c1a93  src/shop/quote.py:9     shop.quote/shipping        if region == \"remote\" · false arm never taken\n6923e229  src/shop/quote.py:14    shop.quote/shipping        if region == \"international\" · true arm never taken\n915aff80  src/shop/quote.py:16    shop.quote/shipping        if region == \"remote\" · true arm never taken\n\nKills: 8 tests, 7 killed mutants (7 attributed) · 3 kill nothing, 1 shadowed\nID        Test                                                           Kills  Unique  Fns  Level         Shadowed by\n1b747fe1  tests/test_quote.py::test_small_domestic_order_pays_5              2       0    1  unit~         tests/test_quote.py::test_quote_adds_shipping\nf90a265e  tests/test_pricing.py::test_new_members_pay_full_price             0       0    0  unit~         (no kills; runs 1 fn)\ndf8c0dfb  tests/test_pricing.py::test_small_orders_get_no_bulk_discount      0       0    0  unit~         (no kills; runs 1 fn)\nf3f811ee  tests/test_quote.py::test_quote_returns_a_number                   0       0    0  integration~  (no kills; runs 4 fns)\n          tests/test_quote.py::test_quote_adds_shipping                      4       2    2  integration~  -\n          tests/test_pricing.py::test_bulk_orders_get_20_percent_off         1       1    1  unit~         -\n          tests/test_pricing.py::test_loyal_members_get_15_percent_off       1       1    1  unit~         -\n          tests/test_quote.py::test_big_orders_ship_free                     1       1    1  unit~         -\n\nFootprints: python branch: 8 tests, 3 findings\nID        Finding         Detail\n1bf2620c  same assertion  assert member_price(100, 0) == 100 · tests/test_pricing.py:5 test_new_members_pay_full_price, tests/test_pricing.py:9 test_loyal_members_get_15_percent_off · target shop.pricing/member_price\nfc11ea7c  same assertion  assert bulk_price(40, 2) == 40 · tests/test_pricing.py:13 test_small_orders_get_no_bulk_discount, tests/test_pricing.py:17 test_bulk_orders_get_20_percent_off · target shop.pricing/bulk_price\ne4cbcbb7  same assertion  assert shipping(150, False, \"domestic\") == 0 · tests/test_quote.py:5 test_big_orders_ship_free, tests/test_quote.py:9 test_small_domestic_order_pays_5 · target shop.quote/shipping\n\nDuplicated tests: 0 pairs at score ≥ 0.80\n\nSame function, different levels: 1 function tested at several levels\nID        Function                  Levels                                                                                                           Advice\n6514a265  shop.quote defn/shipping  unit 3 (test_big_orders_ship_free, test_small_domestic_order_pays_5) · integration 2 (test_quote_adds_shipping)  keep unit; integration adds no kills here\n",
+          "source": "start/captures/03-refine.out"
+        }
+      ],
+      "meta": {
+        "captured_at": "2026-11-12T22:49:15Z",
+        "git_commit": "261dea907ec714b66e23597dcaa1a810db23a6d1",
+        "tool_version": "coderefinery v0.1.1-0.20261112224225-261dea907ec7+dirty",
+        "python": "3.12.3"
+      },
+      "meta_source": "start/captures/meta.txt"
+    },
+    {
+      "key": "complexity-refactor",
+      "dir": ".local/scratch/stepper/v3/complexity-refactor",
+      "about": "Stage 1: only shipping() is refactored, split into shipping() and region_rate() over a RATES table. No test changed.",
+      "source_files": [
+        {
+          "path": "src/shop/pricing.py",
+          "text": "\"\"\"Discounts for loyal members and bulk orders.\"\"\"\n\n\ndef member_price(total, years):\n    if years >= 5:\n        return round(total * 0.85, 2)\n    if years >= 2:\n        return round(total * 0.90, 2)\n    return total\n\n\ndef bulk_price(subtotal, count):\n    if count >= 10:\n        return round(subtotal * 0.80, 2)\n    if count >= 5:\n        return round(subtotal * 0.95, 2)\n    return subtotal\n",
+          "source": "complexity-refactor/src/shop/pricing.py"
+        },
+        {
+          "path": "src/shop/quote.py",
+          "text": "\"\"\"Quotes: the cart total with discounts and shipping.\"\"\"\nfrom shop.pricing import bulk_price, member_price\n\nRATES = {\"international\": (25, 40), \"remote\": (15, 20)}\n\n\ndef shipping(total, express, region):\n    if total >= 100 and not express:\n        return 0\n    return region_rate(region, express)\n\n\ndef region_rate(region, express):\n    standard, fast = RATES.get(region, (5, 12))\n    return fast if express else standard\n\n\ndef quote(items, years, express=False, region=\"domestic\"):\n    subtotal = bulk_price(sum(items), len(items))\n    total = member_price(subtotal, years)\n    return total + shipping(total, express, region)\n",
+          "source": "complexity-refactor/src/shop/quote.py"
+        }
+      ],
+      "test_files": [
+        {
+          "path": "tests/test_pricing.py",
+          "text": "from shop.pricing import bulk_price, member_price\n\n\ndef test_new_members_pay_full_price():\n    assert member_price(100, 0) == 100\n\n\ndef test_loyal_members_get_15_percent_off():\n    assert member_price(100, 6) == 85\n\n\ndef test_small_orders_get_no_bulk_discount():\n    assert bulk_price(40, 2) == 40\n\n\ndef test_bulk_orders_get_20_percent_off():\n    assert bulk_price(200, 12) == 160\n",
+          "source": "complexity-refactor/tests/test_pricing.py"
+        },
+        {
+          "path": "tests/test_quote.py",
+          "text": "from shop.quote import quote, shipping\n\n\ndef test_big_orders_ship_free():\n    assert shipping(150, False, \"domestic\") == 0\n\n\ndef test_small_domestic_order_pays_5():\n    assert shipping(20, False, \"domestic\") == 5\n\n\ndef test_quote_adds_shipping():\n    assert quote([10, 20], 0) == 35\n\n\ndef test_quote_returns_a_number():\n    assert quote([50, 60], 3) > 0\n",
+          "source": "complexity-refactor/tests/test_quote.py"
+        }
+      ],
+      "tests": {
+        "rows": [
+          {
+            "id": "tests/test_pricing.py::test_bulk_orders_get_20_percent_off",
+            "name": "test_bulk_orders_get_20_percent_off",
+            "file": "tests/test_pricing.py",
+            "status": "pass",
+            "line": 16,
+            "finding_id": null
+          },
+          {
+            "id": "tests/test_pricing.py::test_loyal_members_get_15_percent_off",
+            "name": "test_loyal_members_get_15_percent_off",
+            "file": "tests/test_pricing.py",
+            "status": "pass",
+            "line": 8,
+            "finding_id": null
+          },
+          {
+            "id": "tests/test_pricing.py::test_new_members_pay_full_price",
+            "name": "test_new_members_pay_full_price",
+            "file": "tests/test_pricing.py",
+            "status": "pass",
+            "line": 4,
+            "finding_id": "f90a265e"
+          },
+          {
+            "id": "tests/test_pricing.py::test_small_orders_get_no_bulk_discount",
+            "name": "test_small_orders_get_no_bulk_discount",
+            "file": "tests/test_pricing.py",
+            "status": "pass",
+            "line": 12,
+            "finding_id": "df8c0dfb"
+          },
+          {
+            "id": "tests/test_quote.py::test_big_orders_ship_free",
+            "name": "test_big_orders_ship_free",
+            "file": "tests/test_quote.py",
+            "status": "pass",
+            "line": 4,
+            "finding_id": null
+          },
+          {
+            "id": "tests/test_quote.py::test_quote_adds_shipping",
+            "name": "test_quote_adds_shipping",
+            "file": "tests/test_quote.py",
+            "status": "pass",
+            "line": 12,
+            "finding_id": null
+          },
+          {
+            "id": "tests/test_quote.py::test_quote_returns_a_number",
+            "name": "test_quote_returns_a_number",
+            "file": "tests/test_quote.py",
+            "status": "pass",
+            "line": 16,
+            "finding_id": "f3f811ee"
+          },
+          {
+            "id": "tests/test_quote.py::test_small_domestic_order_pays_5",
+            "name": "test_small_domestic_order_pays_5",
+            "file": "tests/test_quote.py",
+            "status": "pass",
+            "line": 8,
+            "finding_id": "1b747fe1"
+          }
+        ],
+        "source": "complexity-refactor/captures/export-json.out",
+        "line_source": "derived: line of `def <name>(` in the test file's text",
+        "finding_id_source": "complexity-refactor/captures/refine-json.out"
+      },
+      "pytest": {
+        "passed": 8,
+        "failed": 0,
+        "line": "8 passed in 0.01s",
+        "exit": 0,
+        "source": "complexity-refactor/captures/pytest.out",
+        "measure": {
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "source": "complexity-refactor/captures/01-measure.out"
+        }
+      },
+      "crap": {
+        "rows": [
+          {
+            "id": "b0a374aa",
+            "name": "bulk_price",
+            "crap": 3.0417,
+            "complexity": 3,
+            "coverage": 83.3333,
+            "file": "src/shop/pricing.py",
+            "start_line": 12,
+            "end_line": 17
+          },
+          {
+            "id": "0e798e2b",
+            "name": "member_price",
+            "crap": 3,
+            "complexity": 3,
+            "coverage": 100,
+            "file": "src/shop/pricing.py",
+            "start_line": 4,
+            "end_line": 9
+          },
+          {
+            "id": "1fe2b42c",
+            "name": "shipping",
+            "crap": 3,
+            "complexity": 3,
+            "coverage": 100,
+            "file": "src/shop/quote.py",
+            "start_line": 7,
+            "end_line": 10
+          },
+          {
+            "id": "a632b501",
+            "name": "region_rate",
+            "crap": 2,
+            "complexity": 2,
+            "coverage": 100,
+            "file": "src/shop/quote.py",
+            "start_line": 13,
+            "end_line": 15
+          },
+          {
+            "id": "0efd7c01",
+            "name": "quote",
+            "crap": 1,
+            "complexity": 1,
+            "coverage": 100,
+            "file": "src/shop/quote.py",
+            "start_line": 18,
+            "end_line": 21
+          }
+        ],
+        "rows_source": "complexity-refactor/captures/assay-crap-all-json.out",
+        "rows_note": "every function, listed with --set thresholds.crap=0.1",
+        "threshold": 10,
+        "functions": 5,
+        "offenders": 0,
+        "offender_ids": [],
+        "source": "complexity-refactor/captures/assay-json.out",
+        "text": "CRAP: 0 of 5 functions at CRAP ≥ 10.0",
+        "text_source": "complexity-refactor/captures/02-assay.out"
+      },
+      "duplicates": {
+        "threshold": 0.8,
+        "pairs": [
+          {
+            "id": "0b2a7793",
+            "score": 1,
+            "a": {
+              "name": "member_price",
+              "file": "src/shop/pricing.py",
+              "start_line": 4,
+              "end_line": 9,
+              "nodes": 68
+            },
+            "b": {
+              "name": "bulk_price",
+              "file": "src/shop/pricing.py",
+              "start_line": 12,
+              "end_line": 17,
+              "nodes": 68
+            }
+          }
+        ],
+        "pair_count": 1,
+        "source": "complexity-refactor/captures/assay-json.out",
+        "closest": {
+          "id": "0b2a7793",
+          "score": 1,
+          "a": {
+            "name": "member_price",
+            "file": "src/shop/pricing.py",
+            "start_line": 4,
+            "end_line": 9,
+            "nodes": 68
+          },
+          "b": {
+            "name": "bulk_price",
+            "file": "src/shop/pricing.py",
+            "start_line": 12,
+            "end_line": 17,
+            "nodes": 68
+          }
+        },
+        "all_scored": [
+          {
+            "id": "0b2a7793",
+            "score": 1,
+            "a": {
+              "name": "member_price",
+              "file": "src/shop/pricing.py",
+              "start_line": 4,
+              "end_line": 9,
+              "nodes": 68
+            },
+            "b": {
+              "name": "bulk_price",
+              "file": "src/shop/pricing.py",
+              "start_line": 12,
+              "end_line": 17,
+              "nodes": 68
+            }
+          },
+          {
+            "id": "7479e985",
+            "score": 0.2765957446808511,
+            "a": {
+              "name": "bulk_price",
+              "file": "src/shop/pricing.py",
+              "start_line": 12,
+              "end_line": 17,
+              "nodes": 68
+            },
+            "b": {
+              "name": "shipping",
+              "file": "src/shop/quote.py",
+              "start_line": 7,
+              "end_line": 10,
+              "nodes": 46
+            }
+          },
+          {
+            "id": "6687c3bb",
+            "score": 0.2765957446808511,
+            "a": {
+              "name": "member_price",
+              "file": "src/shop/pricing.py",
+              "start_line": 4,
+              "end_line": 9,
+              "nodes": 68
+            },
+            "b": {
+              "name": "shipping",
+              "file": "src/shop/quote.py",
+              "start_line": 7,
+              "end_line": 10,
+              "nodes": 46
+            }
+          },
+          {
+            "id": "09014e22",
+            "score": 0.14754098360655737,
+            "a": {
+              "name": "bulk_price",
+              "file": "src/shop/pricing.py",
+              "start_line": 12,
+              "end_line": 17,
+              "nodes": 68
+            },
+            "b": {
+              "name": "quote",
+              "file": "src/shop/quote.py",
+              "start_line": 18,
+              "end_line": 21,
+              "nodes": 85
+            }
+          },
+          {
+            "id": "3005f2db",
+            "score": 0.14754098360655737,
+            "a": {
+              "name": "member_price",
+              "file": "src/shop/pricing.py",
+              "start_line": 4,
+              "end_line": 9,
+              "nodes": 68
+            },
+            "b": {
+              "name": "quote",
+              "file": "src/shop/quote.py",
+              "start_line": 18,
+              "end_line": 21,
+              "nodes": 85
+            }
+          },
+          {
+            "id": "241eb442",
+            "score": 0.13846153846153847,
+            "a": {
+              "name": "shipping",
+              "file": "src/shop/quote.py",
+              "start_line": 7,
+              "end_line": 10,
+              "nodes": 46
+            },
+            "b": {
+              "name": "quote",
+              "file": "src/shop/quote.py",
+              "start_line": 18,
+              "end_line": 21,
+              "nodes": 85
+            }
+          }
+        ],
+        "closest_source": "complexity-refactor/captures/assay-dry-all-json.out",
+        "closest_note": "every pair the scan scores, listed with --set thresholds.dry=0.01 (dry.min-lines 4, dry.min-nodes 20 still apply)",
+        "text": "Duplicates: 1 pairs at score ≥ 0.80\nID        Score  A                        B\n0b2a7793   1.00  src/shop/pricing.py:4-9  src/shop/pricing.py:12-17",
+        "text_source": "complexity-refactor/captures/02-assay.out"
+      },
+      "commands": [
+        {
+          "command": "coderefinery measure --suite unit --per-test --mutants -- pytest",
+          "exit": 0,
+          "stdout": "Measured snapshot 1, tree d72befadf946\n\nProject  Suite  Runner  Action  Tests                          Layers\n.        unit   pytest  ran     8 passed, 0 failed, 0 skipped  results coverage footprints mutants\n\n. unit: mutants: 7 killed, 6 survived, 1 uncovered (13 run, 0 carried)\n",
+          "source": "complexity-refactor/captures/01-measure.out"
+        },
+        {
+          "command": "coderefinery assay",
+          "exit": 3,
+          "stdout": "assay · snapshot 1 · tree d72befadf946\n\nCRAP: 0 of 5 functions at CRAP ≥ 10.0\n\nDuplicates: 1 pairs at score ≥ 0.80\nID        Score  A                        B\n0b2a7793   1.00  src/shop/pricing.py:4-9  src/shop/pricing.py:12-17\n\nDuplicate JSX: 0 subtree pairs at score ≥ 0.80\n\nReact: 0 over a limit in 0 components and 0 hooks\n",
+          "source": "complexity-refactor/captures/02-assay.out"
+        },
+        {
+          "command": "coderefinery refine",
+          "exit": 3,
+          "stdout": "refine · snapshot 1 · tree d72befadf946\n\nGaps: 6 survivors, 1 uncovered, 1 untested arm (python branch)\nID        Where                   Function                   Gap\n5eabca16  src/shop/pricing.py:5   shop.pricing/member_price  survived: >= -> >\nadaf8fcf  src/shop/pricing.py:7   shop.pricing/member_price  survived: >= -> >\nf69ff6f0  src/shop/pricing.py:8   shop.pricing/member_price  survived: * -> /\n5dc02248  src/shop/pricing.py:13  shop.pricing/bulk_price    survived: >= -> >\n3208fe95  src/shop/pricing.py:15  shop.pricing/bulk_price    survived: >= -> >\n6720f55c  src/shop/quote.py:8     shop.quote/shipping        survived: >= -> >\nc94c5e60  src/shop/pricing.py:15  shop.pricing/bulk_price    if count >= 5 · true arm never taken\n4cf6d14f  src/shop/pricing.py:16  shop.pricing/bulk_price    uncovered: * -> / · line never executed\n\nKills: 8 tests, 7 killed mutants (7 attributed) · 3 kill nothing, 1 shadowed\nID        Test                                                           Kills  Unique  Fns  Level         Shadowed by\n1b747fe1  tests/test_quote.py::test_small_domestic_order_pays_5              1       0    1  unit~         tests/test_quote.py::test_quote_adds_shipping\nf90a265e  tests/test_pricing.py::test_new_members_pay_full_price             0       0    0  unit~         (no kills; runs 1 fn)\ndf8c0dfb  tests/test_pricing.py::test_small_orders_get_no_bulk_discount      0       0    0  unit~         (no kills; runs 1 fn)\nf3f811ee  tests/test_quote.py::test_quote_returns_a_number                   0       0    0  integration~  (no kills; runs 5 fns)\n          tests/test_quote.py::test_quote_adds_shipping                      3       2    2  integration~  -\n          tests/test_quote.py::test_big_orders_ship_free                     2       2    1  unit~         -\n          tests/test_pricing.py::test_bulk_orders_get_20_percent_off         1       1    1  unit~         -\n          tests/test_pricing.py::test_loyal_members_get_15_percent_off       1       1    1  unit~         -\n\nFootprints: python branch: 8 tests, 3 findings\nID        Finding         Detail\n1bf2620c  same assertion  assert member_price(100, 0) == 100 · tests/test_pricing.py:5 test_new_members_pay_full_price, tests/test_pricing.py:9 test_loyal_members_get_15_percent_off · target shop.pricing/member_price\nfc11ea7c  same assertion  assert bulk_price(40, 2) == 40 · tests/test_pricing.py:13 test_small_orders_get_no_bulk_discount, tests/test_pricing.py:17 test_bulk_orders_get_20_percent_off · target shop.pricing/bulk_price\ne4cbcbb7  same assertion  assert shipping(150, False, \"domestic\") == 0 · tests/test_quote.py:5 test_big_orders_ship_free, tests/test_quote.py:9 test_small_domestic_order_pays_5 · target shop.quote/shipping\n\nDuplicated tests: 0 pairs at score ≥ 0.80\n\nSame function, different levels: 1 function tested at several levels\nID        Function                  Levels                                                                                                           Advice\n6514a265  shop.quote defn/shipping  unit 3 (test_big_orders_ship_free, test_small_domestic_order_pays_5) · integration 1 (test_quote_adds_shipping)  keep unit; integration adds no kills here\n",
+          "source": "complexity-refactor/captures/03-refine.out"
+        }
+      ],
+      "meta": {
+        "captured_at": "2026-11-12T22:49:17Z",
+        "git_commit": "261dea907ec714b66e23597dcaa1a810db23a6d1",
+        "tool_version": "coderefinery v0.1.1-0.20261112224225-261dea907ec7+dirty",
+        "python": "3.12.3"
+      },
+      "meta_source": "complexity-refactor/captures/meta.txt"
+    },
+    {
+      "key": "duplicate-refactor",
+      "dir": ".local/scratch/stepper/v3/duplicate-refactor",
+      "about": "Stage 2: member_price() and bulk_price() merged into tiered_price(); the two names stay as one-line wrappers. No test changed.",
+      "source_files": [
+        {
+          "path": "src/shop/pricing.py",
+          "text": "\"\"\"Discounts for loyal members and bulk orders.\"\"\"\n\nMEMBER_TIERS = ((5, 0.85), (2, 0.90))\nBULK_TIERS = ((10, 0.80), (5, 0.95))\n\n\ndef tiered_price(total, level, tiers):\n    for minimum, factor in tiers:\n        if level >= minimum:\n            return round(total * factor, 2)\n    return total\n\n\ndef member_price(total, years):\n    return tiered_price(total, years, MEMBER_TIERS)\n\n\ndef bulk_price(subtotal, count):\n    return tiered_price(subtotal, count, BULK_TIERS)\n",
+          "source": "duplicate-refactor/src/shop/pricing.py"
+        },
+        {
+          "path": "src/shop/quote.py",
+          "text": "\"\"\"Quotes: the cart total with discounts and shipping.\"\"\"\nfrom shop.pricing import bulk_price, member_price\n\nRATES = {\"international\": (25, 40), \"remote\": (15, 20)}\n\n\ndef shipping(total, express, region):\n    if total >= 100 and not express:\n        return 0\n    return region_rate(region, express)\n\n\ndef region_rate(region, express):\n    standard, fast = RATES.get(region, (5, 12))\n    return fast if express else standard\n\n\ndef quote(items, years, express=False, region=\"domestic\"):\n    subtotal = bulk_price(sum(items), len(items))\n    total = member_price(subtotal, years)\n    return total + shipping(total, express, region)\n",
+          "source": "duplicate-refactor/src/shop/quote.py"
+        }
+      ],
+      "test_files": [
+        {
+          "path": "tests/test_pricing.py",
+          "text": "from shop.pricing import bulk_price, member_price\n\n\ndef test_new_members_pay_full_price():\n    assert member_price(100, 0) == 100\n\n\ndef test_loyal_members_get_15_percent_off():\n    assert member_price(100, 6) == 85\n\n\ndef test_small_orders_get_no_bulk_discount():\n    assert bulk_price(40, 2) == 40\n\n\ndef test_bulk_orders_get_20_percent_off():\n    assert bulk_price(200, 12) == 160\n",
+          "source": "duplicate-refactor/tests/test_pricing.py"
+        },
+        {
+          "path": "tests/test_quote.py",
+          "text": "from shop.quote import quote, shipping\n\n\ndef test_big_orders_ship_free():\n    assert shipping(150, False, \"domestic\") == 0\n\n\ndef test_small_domestic_order_pays_5():\n    assert shipping(20, False, \"domestic\") == 5\n\n\ndef test_quote_adds_shipping():\n    assert quote([10, 20], 0) == 35\n\n\ndef test_quote_returns_a_number():\n    assert quote([50, 60], 3) > 0\n",
+          "source": "duplicate-refactor/tests/test_quote.py"
+        }
+      ],
+      "tests": {
+        "rows": [
+          {
+            "id": "tests/test_pricing.py::test_bulk_orders_get_20_percent_off",
+            "name": "test_bulk_orders_get_20_percent_off",
+            "file": "tests/test_pricing.py",
+            "status": "pass",
+            "line": 16,
+            "finding_id": null
+          },
+          {
+            "id": "tests/test_pricing.py::test_loyal_members_get_15_percent_off",
+            "name": "test_loyal_members_get_15_percent_off",
+            "file": "tests/test_pricing.py",
+            "status": "pass",
+            "line": 8,
+            "finding_id": "6e9a9511"
+          },
+          {
+            "id": "tests/test_pricing.py::test_new_members_pay_full_price",
+            "name": "test_new_members_pay_full_price",
+            "file": "tests/test_pricing.py",
+            "status": "pass",
+            "line": 4,
+            "finding_id": "f90a265e"
+          },
+          {
+            "id": "tests/test_pricing.py::test_small_orders_get_no_bulk_discount",
+            "name": "test_small_orders_get_no_bulk_discount",
+            "file": "tests/test_pricing.py",
+            "status": "pass",
+            "line": 12,
+            "finding_id": "df8c0dfb"
+          },
+          {
+            "id": "tests/test_quote.py::test_big_orders_ship_free",
+            "name": "test_big_orders_ship_free",
+            "file": "tests/test_quote.py",
+            "status": "pass",
+            "line": 4,
+            "finding_id": null
+          },
+          {
+            "id": "tests/test_quote.py::test_quote_adds_shipping",
+            "name": "test_quote_adds_shipping",
+            "file": "tests/test_quote.py",
+            "status": "pass",
+            "line": 12,
+            "finding_id": null
+          },
+          {
+            "id": "tests/test_quote.py::test_quote_returns_a_number",
+            "name": "test_quote_returns_a_number",
+            "file": "tests/test_quote.py",
+            "status": "pass",
+            "line": 16,
+            "finding_id": "f3f811ee"
+          },
+          {
+            "id": "tests/test_quote.py::test_small_domestic_order_pays_5",
+            "name": "test_small_domestic_order_pays_5",
+            "file": "tests/test_quote.py",
+            "status": "pass",
+            "line": 8,
+            "finding_id": "1b747fe1"
+          }
+        ],
+        "source": "duplicate-refactor/captures/export-json.out",
+        "line_source": "derived: line of `def <name>(` in the test file's text",
+        "finding_id_source": "duplicate-refactor/captures/refine-json.out"
+      },
+      "pytest": {
+        "passed": 8,
+        "failed": 0,
+        "line": "8 passed in 0.01s",
+        "exit": 0,
+        "source": "duplicate-refactor/captures/pytest.out",
+        "measure": {
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "source": "duplicate-refactor/captures/01-measure.out"
+        }
+      },
+      "crap": {
+        "rows": [
+          {
+            "id": "39313c97",
+            "name": "tiered_price",
+            "crap": 3,
+            "complexity": 3,
+            "coverage": 100,
+            "file": "src/shop/pricing.py",
+            "start_line": 7,
+            "end_line": 11
+          },
+          {
+            "id": "1fe2b42c",
+            "name": "shipping",
+            "crap": 3,
+            "complexity": 3,
+            "coverage": 100,
+            "file": "src/shop/quote.py",
+            "start_line": 7,
+            "end_line": 10
+          },
+          {
+            "id": "a632b501",
+            "name": "region_rate",
+            "crap": 2,
+            "complexity": 2,
+            "coverage": 100,
+            "file": "src/shop/quote.py",
+            "start_line": 13,
+            "end_line": 15
+          },
+          {
+            "id": "b0a374aa",
+            "name": "bulk_price",
+            "crap": 1,
+            "complexity": 1,
+            "coverage": 100,
+            "file": "src/shop/pricing.py",
+            "start_line": 18,
+            "end_line": 19
+          },
+          {
+            "id": "0e798e2b",
+            "name": "member_price",
+            "crap": 1,
+            "complexity": 1,
+            "coverage": 100,
+            "file": "src/shop/pricing.py",
+            "start_line": 14,
+            "end_line": 15
+          },
+          {
+            "id": "0efd7c01",
+            "name": "quote",
+            "crap": 1,
+            "complexity": 1,
+            "coverage": 100,
+            "file": "src/shop/quote.py",
+            "start_line": 18,
+            "end_line": 21
+          }
+        ],
+        "rows_source": "duplicate-refactor/captures/assay-crap-all-json.out",
+        "rows_note": "every function, listed with --set thresholds.crap=0.1",
+        "threshold": 10,
+        "functions": 6,
+        "offenders": 0,
+        "offender_ids": [],
+        "source": "duplicate-refactor/captures/assay-json.out",
+        "text": "CRAP: 0 of 6 functions at CRAP ≥ 10.0",
+        "text_source": "duplicate-refactor/captures/02-assay.out"
+      },
+      "duplicates": {
+        "threshold": 0.8,
+        "pairs": [],
+        "pair_count": 0,
+        "source": "duplicate-refactor/captures/assay-json.out",
+        "closest": {
+          "id": "fc6314fb",
+          "score": 0.25,
+          "a": {
+            "name": "tiered_price",
+            "file": "src/shop/pricing.py",
+            "start_line": 7,
+            "end_line": 11,
+            "nodes": 50
+          },
+          "b": {
+            "name": "shipping",
+            "file": "src/shop/quote.py",
+            "start_line": 7,
+            "end_line": 10,
+            "nodes": 46
+          }
+        },
+        "all_scored": [
+          {
+            "id": "fc6314fb",
+            "score": 0.25,
+            "a": {
+              "name": "tiered_price",
+              "file": "src/shop/pricing.py",
+              "start_line": 7,
+              "end_line": 11,
+              "nodes": 50
+            },
+            "b": {
+              "name": "shipping",
+              "file": "src/shop/quote.py",
+              "start_line": 7,
+              "end_line": 10,
+              "nodes": 46
+            }
+          },
+          {
+            "id": "241eb442",
+            "score": 0.13846153846153847,
+            "a": {
+              "name": "shipping",
+              "file": "src/shop/quote.py",
+              "start_line": 7,
+              "end_line": 10,
+              "nodes": 46
+            },
+            "b": {
+              "name": "quote",
+              "file": "src/shop/quote.py",
+              "start_line": 18,
+              "end_line": 21,
+              "nodes": 85
+            }
+          },
+          {
+            "id": "bf13e35a",
+            "score": 0.13636363636363635,
+            "a": {
+              "name": "tiered_price",
+              "file": "src/shop/pricing.py",
+              "start_line": 7,
+              "end_line": 11,
+              "nodes": 50
+            },
+            "b": {
+              "name": "quote",
+              "file": "src/shop/quote.py",
+              "start_line": 18,
+              "end_line": 21,
+              "nodes": 85
+            }
+          }
+        ],
+        "closest_source": "duplicate-refactor/captures/assay-dry-all-json.out",
+        "closest_note": "every pair the scan scores, listed with --set thresholds.dry=0.01 (dry.min-lines 4, dry.min-nodes 20 still apply)",
+        "text": "Duplicates: 0 pairs at score ≥ 0.80",
+        "text_source": "duplicate-refactor/captures/02-assay.out"
+      },
+      "commands": [
+        {
+          "command": "coderefinery measure --suite unit --per-test --mutants -- pytest",
+          "exit": 0,
+          "stdout": "Measured snapshot 1, tree 662444bcaad6\n\nProject  Suite  Runner  Action  Tests                          Layers\n.        unit   pytest  ran     8 passed, 0 failed, 0 skipped  results coverage footprints mutants\n\n. unit: mutants: 6 killed, 2 survived, 0 uncovered (8 run, 0 carried)\n",
+          "source": "duplicate-refactor/captures/01-measure.out"
+        },
+        {
+          "command": "coderefinery assay",
+          "exit": 0,
+          "stdout": "assay · snapshot 1 · tree 662444bcaad6\n\nCRAP: 0 of 6 functions at CRAP ≥ 10.0\n\nDuplicates: 0 pairs at score ≥ 0.80\n\nDuplicate JSX: 0 subtree pairs at score ≥ 0.80\n\nReact: 0 over a limit in 0 components and 0 hooks\n",
+          "source": "duplicate-refactor/captures/02-assay.out"
+        },
+        {
+          "command": "coderefinery refine",
+          "exit": 3,
+          "stdout": "refine · snapshot 1 · tree 662444bcaad6\n\nGaps: 2 survivors, 0 uncovered, 0 untested arms (python branch)\nID        Where                  Function                   Gap\neead5bdd  src/shop/pricing.py:9  shop.pricing/tiered_price  survived: >= -> >\n6720f55c  src/shop/quote.py:8    shop.quote/shipping        survived: >= -> >\n\nKills: 8 tests, 6 killed mutants (6 attributed) · 3 kill nothing, 2 shadowed\nID        Test                                                           Kills  Unique  Fns  Level         Shadowed by\n6e9a9511  tests/test_pricing.py::test_loyal_members_get_15_percent_off       1       0    1  unit~         tests/test_pricing.py::test_bulk_orders_get_20_percent_off\n1b747fe1  tests/test_quote.py::test_small_domestic_order_pays_5              1       0    1  unit~         tests/test_quote.py::test_quote_adds_shipping\nf90a265e  tests/test_pricing.py::test_new_members_pay_full_price             0       0    0  unit~         (no kills; runs 2 fns)\ndf8c0dfb  tests/test_pricing.py::test_small_orders_get_no_bulk_discount      0       0    0  unit~         (no kills; runs 2 fns)\nf3f811ee  tests/test_quote.py::test_quote_returns_a_number                   0       0    0  integration~  (no kills; runs 6 fns)\n          tests/test_quote.py::test_quote_adds_shipping                      3       2    2  integration~  -\n          tests/test_quote.py::test_big_orders_ship_free                     2       2    1  unit~         -\n          tests/test_pricing.py::test_bulk_orders_get_20_percent_off         1       0    1  unit~         -\n\nFootprints: python branch: 8 tests, 3 findings\nID        Finding         Detail\n1b476403  only guard      tests/test_pricing.py::test_bulk_orders_get_20_percent_off is the only guard of shop.pricing/tiered_price for 1 mutant: src/shop/pricing.py:10 * -> / · no test targets it\n65c7d4a7  only guard      tests/test_pricing.py::test_loyal_members_get_15_percent_off is the only guard of shop.pricing/tiered_price for 1 mutant: src/shop/pricing.py:10 * -> / · no test targets it\ne4cbcbb7  same assertion  assert shipping(150, False, \"domestic\") == 0 · tests/test_quote.py:5 test_big_orders_ship_free, tests/test_quote.py:9 test_small_domestic_order_pays_5 · target shop.quote/shipping\n\nDuplicated tests: 0 pairs at score ≥ 0.80\n\nSame function, different levels: 1 function tested at several levels\nID        Function                  Levels                                                                                                           Advice\n6514a265  shop.quote defn/shipping  unit 3 (test_big_orders_ship_free, test_small_domestic_order_pays_5) · integration 1 (test_quote_adds_shipping)  keep unit; integration adds no kills here\n",
+          "source": "duplicate-refactor/captures/03-refine.out"
+        }
+      ],
+      "meta": {
+        "captured_at": "2026-11-12T22:49:19Z",
+        "git_commit": "261dea907ec714b66e23597dcaa1a810db23a6d1",
+        "tool_version": "coderefinery v0.1.1-0.20261112224225-261dea907ec7+dirty",
+        "python": "3.12.3"
+      },
+      "meta_source": "duplicate-refactor/captures/meta.txt"
+    },
+    {
+      "key": "tests",
+      "dir": ".local/scratch/stepper/v3/final-tests",
+      "about": "Stage 3: same code as stage 2 with the final test suite (unchanged since stage 0). Footprints, mutants and kills are shown on this one.",
+      "source_files": [
+        {
+          "path": "src/shop/pricing.py",
+          "text": "\"\"\"Discounts for loyal members and bulk orders.\"\"\"\n\nMEMBER_TIERS = ((5, 0.85), (2, 0.90))\nBULK_TIERS = ((10, 0.80), (5, 0.95))\n\n\ndef tiered_price(total, level, tiers):\n    for minimum, factor in tiers:\n        if level >= minimum:\n            return round(total * factor, 2)\n    return total\n\n\ndef member_price(total, years):\n    return tiered_price(total, years, MEMBER_TIERS)\n\n\ndef bulk_price(subtotal, count):\n    return tiered_price(subtotal, count, BULK_TIERS)\n",
+          "source": "final-tests/src/shop/pricing.py"
+        },
+        {
+          "path": "src/shop/quote.py",
+          "text": "\"\"\"Quotes: the cart total with discounts and shipping.\"\"\"\nfrom shop.pricing import bulk_price, member_price\n\nRATES = {\"international\": (25, 40), \"remote\": (15, 20)}\n\n\ndef shipping(total, express, region):\n    if total >= 100 and not express:\n        return 0\n    return region_rate(region, express)\n\n\ndef region_rate(region, express):\n    standard, fast = RATES.get(region, (5, 12))\n    return fast if express else standard\n\n\ndef quote(items, years, express=False, region=\"domestic\"):\n    subtotal = bulk_price(sum(items), len(items))\n    total = member_price(subtotal, years)\n    return total + shipping(total, express, region)\n",
+          "source": "final-tests/src/shop/quote.py"
+        }
+      ],
+      "test_files": [
+        {
+          "path": "tests/test_pricing.py",
+          "text": "from shop.pricing import bulk_price, member_price\n\n\ndef test_new_members_pay_full_price():\n    assert member_price(100, 0) == 100\n\n\ndef test_loyal_members_get_15_percent_off():\n    assert member_price(100, 6) == 85\n\n\ndef test_small_orders_get_no_bulk_discount():\n    assert bulk_price(40, 2) == 40\n\n\ndef test_bulk_orders_get_20_percent_off():\n    assert bulk_price(200, 12) == 160\n",
+          "source": "final-tests/tests/test_pricing.py"
+        },
+        {
+          "path": "tests/test_quote.py",
+          "text": "from shop.quote import quote, shipping\n\n\ndef test_big_orders_ship_free():\n    assert shipping(150, False, \"domestic\") == 0\n\n\ndef test_small_domestic_order_pays_5():\n    assert shipping(20, False, \"domestic\") == 5\n\n\ndef test_quote_adds_shipping():\n    assert quote([10, 20], 0) == 35\n\n\ndef test_quote_returns_a_number():\n    assert quote([50, 60], 3) > 0\n",
+          "source": "final-tests/tests/test_quote.py"
+        }
+      ],
+      "tests": {
+        "rows": [
+          {
+            "id": "tests/test_pricing.py::test_bulk_orders_get_20_percent_off",
+            "name": "test_bulk_orders_get_20_percent_off",
+            "file": "tests/test_pricing.py",
+            "status": "pass",
+            "line": 16,
+            "finding_id": null
+          },
+          {
+            "id": "tests/test_pricing.py::test_loyal_members_get_15_percent_off",
+            "name": "test_loyal_members_get_15_percent_off",
+            "file": "tests/test_pricing.py",
+            "status": "pass",
+            "line": 8,
+            "finding_id": "6e9a9511"
+          },
+          {
+            "id": "tests/test_pricing.py::test_new_members_pay_full_price",
+            "name": "test_new_members_pay_full_price",
+            "file": "tests/test_pricing.py",
+            "status": "pass",
+            "line": 4,
+            "finding_id": "f90a265e"
+          },
+          {
+            "id": "tests/test_pricing.py::test_small_orders_get_no_bulk_discount",
+            "name": "test_small_orders_get_no_bulk_discount",
+            "file": "tests/test_pricing.py",
+            "status": "pass",
+            "line": 12,
+            "finding_id": "df8c0dfb"
+          },
+          {
+            "id": "tests/test_quote.py::test_big_orders_ship_free",
+            "name": "test_big_orders_ship_free",
+            "file": "tests/test_quote.py",
+            "status": "pass",
+            "line": 4,
+            "finding_id": null
+          },
+          {
+            "id": "tests/test_quote.py::test_quote_adds_shipping",
+            "name": "test_quote_adds_shipping",
+            "file": "tests/test_quote.py",
+            "status": "pass",
+            "line": 12,
+            "finding_id": null
+          },
+          {
+            "id": "tests/test_quote.py::test_quote_returns_a_number",
+            "name": "test_quote_returns_a_number",
+            "file": "tests/test_quote.py",
+            "status": "pass",
+            "line": 16,
+            "finding_id": "f3f811ee"
+          },
+          {
+            "id": "tests/test_quote.py::test_small_domestic_order_pays_5",
+            "name": "test_small_domestic_order_pays_5",
+            "file": "tests/test_quote.py",
+            "status": "pass",
+            "line": 8,
+            "finding_id": "1b747fe1"
+          }
+        ],
+        "source": "final-tests/captures/export-json.out",
+        "line_source": "derived: line of `def <name>(` in the test file's text",
+        "finding_id_source": "final-tests/captures/refine-json.out"
+      },
+      "pytest": {
+        "passed": 8,
+        "failed": 0,
+        "line": "8 passed in 0.01s",
+        "exit": 0,
+        "source": "final-tests/captures/pytest.out",
+        "measure": {
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "source": "final-tests/captures/01-measure.out"
+        }
+      },
+      "crap": {
+        "rows": [
+          {
+            "id": "39313c97",
+            "name": "tiered_price",
+            "crap": 3,
+            "complexity": 3,
+            "coverage": 100,
+            "file": "src/shop/pricing.py",
+            "start_line": 7,
+            "end_line": 11
+          },
+          {
+            "id": "1fe2b42c",
+            "name": "shipping",
+            "crap": 3,
+            "complexity": 3,
+            "coverage": 100,
+            "file": "src/shop/quote.py",
+            "start_line": 7,
+            "end_line": 10
+          },
+          {
+            "id": "a632b501",
+            "name": "region_rate",
+            "crap": 2,
+            "complexity": 2,
+            "coverage": 100,
+            "file": "src/shop/quote.py",
+            "start_line": 13,
+            "end_line": 15
+          },
+          {
+            "id": "b0a374aa",
+            "name": "bulk_price",
+            "crap": 1,
+            "complexity": 1,
+            "coverage": 100,
+            "file": "src/shop/pricing.py",
+            "start_line": 18,
+            "end_line": 19
+          },
+          {
+            "id": "0e798e2b",
+            "name": "member_price",
+            "crap": 1,
+            "complexity": 1,
+            "coverage": 100,
+            "file": "src/shop/pricing.py",
+            "start_line": 14,
+            "end_line": 15
+          },
+          {
+            "id": "0efd7c01",
+            "name": "quote",
+            "crap": 1,
+            "complexity": 1,
+            "coverage": 100,
+            "file": "src/shop/quote.py",
+            "start_line": 18,
+            "end_line": 21
+          }
+        ],
+        "rows_source": "final-tests/captures/assay-crap-all-json.out",
+        "rows_note": "every function, listed with --set thresholds.crap=0.1",
+        "threshold": 10,
+        "functions": 6,
+        "offenders": 0,
+        "offender_ids": [],
+        "source": "final-tests/captures/assay-json.out",
+        "text": "CRAP: 0 of 6 functions at CRAP ≥ 10.0",
+        "text_source": "final-tests/captures/02-assay.out"
+      },
+      "duplicates": {
+        "threshold": 0.8,
+        "pairs": [],
+        "pair_count": 0,
+        "source": "final-tests/captures/assay-json.out",
+        "closest": {
+          "id": "fc6314fb",
+          "score": 0.25,
+          "a": {
+            "name": "tiered_price",
+            "file": "src/shop/pricing.py",
+            "start_line": 7,
+            "end_line": 11,
+            "nodes": 50
+          },
+          "b": {
+            "name": "shipping",
+            "file": "src/shop/quote.py",
+            "start_line": 7,
+            "end_line": 10,
+            "nodes": 46
+          }
+        },
+        "all_scored": [
+          {
+            "id": "fc6314fb",
+            "score": 0.25,
+            "a": {
+              "name": "tiered_price",
+              "file": "src/shop/pricing.py",
+              "start_line": 7,
+              "end_line": 11,
+              "nodes": 50
+            },
+            "b": {
+              "name": "shipping",
+              "file": "src/shop/quote.py",
+              "start_line": 7,
+              "end_line": 10,
+              "nodes": 46
+            }
+          },
+          {
+            "id": "241eb442",
+            "score": 0.13846153846153847,
+            "a": {
+              "name": "shipping",
+              "file": "src/shop/quote.py",
+              "start_line": 7,
+              "end_line": 10,
+              "nodes": 46
+            },
+            "b": {
+              "name": "quote",
+              "file": "src/shop/quote.py",
+              "start_line": 18,
+              "end_line": 21,
+              "nodes": 85
+            }
+          },
+          {
+            "id": "bf13e35a",
+            "score": 0.13636363636363635,
+            "a": {
+              "name": "tiered_price",
+              "file": "src/shop/pricing.py",
+              "start_line": 7,
+              "end_line": 11,
+              "nodes": 50
+            },
+            "b": {
+              "name": "quote",
+              "file": "src/shop/quote.py",
+              "start_line": 18,
+              "end_line": 21,
+              "nodes": 85
+            }
+          }
+        ],
+        "closest_source": "final-tests/captures/assay-dry-all-json.out",
+        "closest_note": "every pair the scan scores, listed with --set thresholds.dry=0.01 (dry.min-lines 4, dry.min-nodes 20 still apply)",
+        "text": "Duplicates: 0 pairs at score ≥ 0.80",
+        "text_source": "final-tests/captures/02-assay.out"
+      },
+      "commands": [
+        {
+          "command": "coderefinery measure --suite unit --per-test --mutants -- pytest",
+          "exit": 0,
+          "stdout": "Measured snapshot 1, tree 662444bcaad6\n\nProject  Suite  Runner  Action  Tests                          Layers\n.        unit   pytest  ran     8 passed, 0 failed, 0 skipped  results coverage footprints mutants\n\n. unit: mutants: 6 killed, 2 survived, 0 uncovered (8 run, 0 carried)\n",
+          "source": "final-tests/captures/01-measure.out"
+        },
+        {
+          "command": "coderefinery assay",
+          "exit": 0,
+          "stdout": "assay · snapshot 1 · tree 662444bcaad6\n\nCRAP: 0 of 6 functions at CRAP ≥ 10.0\n\nDuplicates: 0 pairs at score ≥ 0.80\n\nDuplicate JSX: 0 subtree pairs at score ≥ 0.80\n\nReact: 0 over a limit in 0 components and 0 hooks\n",
+          "source": "final-tests/captures/02-assay.out"
+        },
+        {
+          "command": "coderefinery refine",
+          "exit": 3,
+          "stdout": "refine · snapshot 1 · tree 662444bcaad6\n\nGaps: 2 survivors, 0 uncovered, 0 untested arms (python branch)\nID        Where                  Function                   Gap\neead5bdd  src/shop/pricing.py:9  shop.pricing/tiered_price  survived: >= -> >\n6720f55c  src/shop/quote.py:8    shop.quote/shipping        survived: >= -> >\n\nKills: 8 tests, 6 killed mutants (6 attributed) · 3 kill nothing, 2 shadowed\nID        Test                                                           Kills  Unique  Fns  Level         Shadowed by\n6e9a9511  tests/test_pricing.py::test_loyal_members_get_15_percent_off       1       0    1  unit~         tests/test_pricing.py::test_bulk_orders_get_20_percent_off\n1b747fe1  tests/test_quote.py::test_small_domestic_order_pays_5              1       0    1  unit~         tests/test_quote.py::test_quote_adds_shipping\nf90a265e  tests/test_pricing.py::test_new_members_pay_full_price             0       0    0  unit~         (no kills; runs 2 fns)\ndf8c0dfb  tests/test_pricing.py::test_small_orders_get_no_bulk_discount      0       0    0  unit~         (no kills; runs 2 fns)\nf3f811ee  tests/test_quote.py::test_quote_returns_a_number                   0       0    0  integration~  (no kills; runs 6 fns)\n          tests/test_quote.py::test_quote_adds_shipping                      3       2    2  integration~  -\n          tests/test_quote.py::test_big_orders_ship_free                     2       2    1  unit~         -\n          tests/test_pricing.py::test_bulk_orders_get_20_percent_off         1       0    1  unit~         -\n\nFootprints: python branch: 8 tests, 3 findings\nID        Finding         Detail\n1b476403  only guard      tests/test_pricing.py::test_bulk_orders_get_20_percent_off is the only guard of shop.pricing/tiered_price for 1 mutant: src/shop/pricing.py:10 * -> / · no test targets it\n65c7d4a7  only guard      tests/test_pricing.py::test_loyal_members_get_15_percent_off is the only guard of shop.pricing/tiered_price for 1 mutant: src/shop/pricing.py:10 * -> / · no test targets it\ne4cbcbb7  same assertion  assert shipping(150, False, \"domestic\") == 0 · tests/test_quote.py:5 test_big_orders_ship_free, tests/test_quote.py:9 test_small_domestic_order_pays_5 · target shop.quote/shipping\n\nDuplicated tests: 0 pairs at score ≥ 0.80\n\nSame function, different levels: 1 function tested at several levels\nID        Function                  Levels                                                                                                           Advice\n6514a265  shop.quote defn/shipping  unit 3 (test_big_orders_ship_free, test_small_domestic_order_pays_5) · integration 1 (test_quote_adds_shipping)  keep unit; integration adds no kills here\n",
+          "source": "final-tests/captures/03-refine.out"
+        }
+      ],
+      "meta": {
+        "captured_at": "2026-11-12T22:49:21Z",
+        "git_commit": "261dea907ec714b66e23597dcaa1a810db23a6d1",
+        "tool_version": "coderefinery v0.1.1-0.20261112224225-261dea907ec7+dirty",
+        "python": "3.12.3"
+      },
+      "meta_source": "final-tests/captures/meta.txt",
+      "footprints": {
+        "matrix": {
+          "tests/test_pricing.py::test_bulk_orders_get_20_percent_off": {
+            "src/shop/pricing.py": [
+              8,
+              9,
+              10,
+              19
+            ]
+          },
+          "tests/test_pricing.py::test_loyal_members_get_15_percent_off": {
+            "src/shop/pricing.py": [
+              8,
+              9,
+              10,
+              15
+            ]
+          },
+          "tests/test_pricing.py::test_new_members_pay_full_price": {
+            "src/shop/pricing.py": [
+              8,
+              9,
+              11,
+              15
+            ]
+          },
+          "tests/test_pricing.py::test_small_orders_get_no_bulk_discount": {
+            "src/shop/pricing.py": [
+              8,
+              9,
+              11,
+              19
+            ]
+          },
+          "tests/test_quote.py::test_big_orders_ship_free": {
+            "src/shop/quote.py": [
+              8,
+              9
+            ]
+          },
+          "tests/test_quote.py::test_quote_adds_shipping": {
+            "src/shop/pricing.py": [
+              8,
+              9,
+              11,
+              15,
+              19
+            ],
+            "src/shop/quote.py": [
+              8,
+              10,
+              14,
+              15,
+              19,
+              20,
+              21
+            ]
+          },
+          "tests/test_quote.py::test_quote_returns_a_number": {
+            "src/shop/pricing.py": [
+              8,
+              9,
+              10,
+              11,
+              15,
+              19
+            ],
+            "src/shop/quote.py": [
+              8,
+              10,
+              14,
+              15,
+              19,
+              20,
+              21
+            ]
+          },
+          "tests/test_quote.py::test_small_domestic_order_pays_5": {
+            "src/shop/quote.py": [
+              8,
+              10,
+              14,
+              15
+            ]
+          }
+        },
+        "by_line": {
+          "src/shop/pricing.py": {
+            "8": [
+              "tests/test_pricing.py::test_bulk_orders_get_20_percent_off",
+              "tests/test_pricing.py::test_loyal_members_get_15_percent_off",
+              "tests/test_pricing.py::test_new_members_pay_full_price",
+              "tests/test_pricing.py::test_small_orders_get_no_bulk_discount",
+              "tests/test_quote.py::test_quote_adds_shipping",
+              "tests/test_quote.py::test_quote_returns_a_number"
+            ],
+            "9": [
+              "tests/test_pricing.py::test_bulk_orders_get_20_percent_off",
+              "tests/test_pricing.py::test_loyal_members_get_15_percent_off",
+              "tests/test_pricing.py::test_new_members_pay_full_price",
+              "tests/test_pricing.py::test_small_orders_get_no_bulk_discount",
+              "tests/test_quote.py::test_quote_adds_shipping",
+              "tests/test_quote.py::test_quote_returns_a_number"
+            ],
+            "10": [
+              "tests/test_pricing.py::test_bulk_orders_get_20_percent_off",
+              "tests/test_pricing.py::test_loyal_members_get_15_percent_off",
+              "tests/test_quote.py::test_quote_returns_a_number"
+            ],
+            "19": [
+              "tests/test_pricing.py::test_bulk_orders_get_20_percent_off",
+              "tests/test_pricing.py::test_small_orders_get_no_bulk_discount",
+              "tests/test_quote.py::test_quote_adds_shipping",
+              "tests/test_quote.py::test_quote_returns_a_number"
+            ],
+            "15": [
+              "tests/test_pricing.py::test_loyal_members_get_15_percent_off",
+              "tests/test_pricing.py::test_new_members_pay_full_price",
+              "tests/test_quote.py::test_quote_adds_shipping",
+              "tests/test_quote.py::test_quote_returns_a_number"
+            ],
+            "11": [
+              "tests/test_pricing.py::test_new_members_pay_full_price",
+              "tests/test_pricing.py::test_small_orders_get_no_bulk_discount",
+              "tests/test_quote.py::test_quote_adds_shipping",
+              "tests/test_quote.py::test_quote_returns_a_number"
+            ]
+          },
+          "src/shop/quote.py": {
+            "8": [
+              "tests/test_quote.py::test_big_orders_ship_free",
+              "tests/test_quote.py::test_quote_adds_shipping",
+              "tests/test_quote.py::test_quote_returns_a_number",
+              "tests/test_quote.py::test_small_domestic_order_pays_5"
+            ],
+            "9": [
+              "tests/test_quote.py::test_big_orders_ship_free"
+            ],
+            "10": [
+              "tests/test_quote.py::test_quote_adds_shipping",
+              "tests/test_quote.py::test_quote_returns_a_number",
+              "tests/test_quote.py::test_small_domestic_order_pays_5"
+            ],
+            "14": [
+              "tests/test_quote.py::test_quote_adds_shipping",
+              "tests/test_quote.py::test_quote_returns_a_number",
+              "tests/test_quote.py::test_small_domestic_order_pays_5"
+            ],
+            "15": [
+              "tests/test_quote.py::test_quote_adds_shipping",
+              "tests/test_quote.py::test_quote_returns_a_number",
+              "tests/test_quote.py::test_small_domestic_order_pays_5"
+            ],
+            "19": [
+              "tests/test_quote.py::test_quote_adds_shipping",
+              "tests/test_quote.py::test_quote_returns_a_number"
+            ],
+            "20": [
+              "tests/test_quote.py::test_quote_adds_shipping",
+              "tests/test_quote.py::test_quote_returns_a_number"
+            ],
+            "21": [
+              "tests/test_quote.py::test_quote_adds_shipping",
+              "tests/test_quote.py::test_quote_returns_a_number"
+            ]
+          }
+        },
+        "source": "final-tests/captures/export-json.out",
+        "by_line_source": "derived: the matrix inverted (line -> tests whose footprint holds it)"
+      },
+      "mutants": {
+        "rows": [
+          {
+            "id": "m1",
+            "finding_id": "eead5bdd",
+            "file": "src/shop/pricing.py",
+            "line": 9,
+            "function": "tiered_price",
+            "op": "comparison",
+            "original": ">=",
+            "replacement": ">",
+            "change": ">= -> >",
+            "start_byte": 219,
+            "end_byte": 221,
+            "status": "survived",
+            "killed_by": [],
+            "narrowed": false,
+            "tests_covering": [
+              "tests/test_pricing.py::test_bulk_orders_get_20_percent_off",
+              "tests/test_pricing.py::test_loyal_members_get_15_percent_off",
+              "tests/test_pricing.py::test_new_members_pay_full_price",
+              "tests/test_pricing.py::test_small_orders_get_no_bulk_discount",
+              "tests/test_quote.py::test_quote_adds_shipping",
+              "tests/test_quote.py::test_quote_returns_a_number"
+            ],
+            "tests_run": [
+              "tests/test_pricing.py::test_bulk_orders_get_20_percent_off",
+              "tests/test_pricing.py::test_loyal_members_get_15_percent_off",
+              "tests/test_pricing.py::test_new_members_pay_full_price",
+              "tests/test_pricing.py::test_small_orders_get_no_bulk_discount",
+              "tests/test_quote.py::test_big_orders_ship_free",
+              "tests/test_quote.py::test_quote_adds_shipping",
+              "tests/test_quote.py::test_quote_returns_a_number",
+              "tests/test_quote.py::test_small_domestic_order_pays_5"
+            ]
+          },
+          {
+            "id": "m2",
+            "finding_id": null,
+            "file": "src/shop/pricing.py",
+            "line": 10,
+            "function": "tiered_price",
+            "op": "arithmetic",
+            "original": "*",
+            "replacement": "/",
+            "change": "* -> /",
+            "start_byte": 262,
+            "end_byte": 263,
+            "status": "killed",
+            "killed_by": [
+              "tests/test_pricing.py::test_bulk_orders_get_20_percent_off",
+              "tests/test_pricing.py::test_loyal_members_get_15_percent_off"
+            ],
+            "narrowed": true,
+            "tests_covering": [
+              "tests/test_pricing.py::test_bulk_orders_get_20_percent_off",
+              "tests/test_pricing.py::test_loyal_members_get_15_percent_off",
+              "tests/test_quote.py::test_quote_returns_a_number"
+            ],
+            "tests_run": [
+              "tests/test_pricing.py::test_bulk_orders_get_20_percent_off",
+              "tests/test_pricing.py::test_loyal_members_get_15_percent_off",
+              "tests/test_quote.py::test_quote_returns_a_number"
+            ]
+          },
+          {
+            "id": "m3",
+            "finding_id": "6720f55c",
+            "file": "src/shop/quote.py",
+            "line": 8,
+            "function": "shipping",
+            "op": "comparison",
+            "original": ">=",
+            "replacement": ">",
+            "change": ">= -> >",
+            "start_byte": 218,
+            "end_byte": 220,
+            "status": "survived",
+            "killed_by": [],
+            "narrowed": false,
+            "tests_covering": [
+              "tests/test_quote.py::test_big_orders_ship_free",
+              "tests/test_quote.py::test_quote_adds_shipping",
+              "tests/test_quote.py::test_quote_returns_a_number",
+              "tests/test_quote.py::test_small_domestic_order_pays_5"
+            ],
+            "tests_run": [
+              "tests/test_pricing.py::test_bulk_orders_get_20_percent_off",
+              "tests/test_pricing.py::test_loyal_members_get_15_percent_off",
+              "tests/test_pricing.py::test_new_members_pay_full_price",
+              "tests/test_pricing.py::test_small_orders_get_no_bulk_discount",
+              "tests/test_quote.py::test_big_orders_ship_free",
+              "tests/test_quote.py::test_quote_adds_shipping",
+              "tests/test_quote.py::test_quote_returns_a_number",
+              "tests/test_quote.py::test_small_domestic_order_pays_5"
+            ]
+          },
+          {
+            "id": "m4",
+            "finding_id": null,
+            "file": "src/shop/quote.py",
+            "line": 8,
+            "function": "shipping",
+            "op": "logical",
+            "original": "and",
+            "replacement": "or",
+            "change": "and -> or",
+            "start_byte": 225,
+            "end_byte": 228,
+            "status": "killed",
+            "killed_by": [
+              "tests/test_quote.py::test_quote_adds_shipping",
+              "tests/test_quote.py::test_small_domestic_order_pays_5"
+            ],
+            "narrowed": true,
+            "tests_covering": [
+              "tests/test_quote.py::test_big_orders_ship_free",
+              "tests/test_quote.py::test_quote_adds_shipping",
+              "tests/test_quote.py::test_quote_returns_a_number",
+              "tests/test_quote.py::test_small_domestic_order_pays_5"
+            ],
+            "tests_run": [
+              "tests/test_quote.py::test_big_orders_ship_free",
+              "tests/test_quote.py::test_quote_adds_shipping",
+              "tests/test_quote.py::test_quote_returns_a_number",
+              "tests/test_quote.py::test_small_domestic_order_pays_5"
+            ]
+          },
+          {
+            "id": "m5",
+            "finding_id": null,
+            "file": "src/shop/quote.py",
+            "line": 8,
+            "function": "shipping",
+            "op": "unary",
+            "original": "not",
+            "replacement": "",
+            "change": "delete not",
+            "start_byte": 229,
+            "end_byte": 232,
+            "status": "killed",
+            "killed_by": [
+              "tests/test_quote.py::test_big_orders_ship_free"
+            ],
+            "narrowed": true,
+            "tests_covering": [
+              "tests/test_quote.py::test_big_orders_ship_free",
+              "tests/test_quote.py::test_quote_adds_shipping",
+              "tests/test_quote.py::test_quote_returns_a_number",
+              "tests/test_quote.py::test_small_domestic_order_pays_5"
+            ],
+            "tests_run": [
+              "tests/test_quote.py::test_big_orders_ship_free",
+              "tests/test_quote.py::test_quote_adds_shipping",
+              "tests/test_quote.py::test_quote_returns_a_number",
+              "tests/test_quote.py::test_small_domestic_order_pays_5"
+            ]
+          },
+          {
+            "id": "m6",
+            "finding_id": null,
+            "file": "src/shop/quote.py",
+            "line": 9,
+            "function": "shipping",
+            "op": "constant",
+            "original": "0",
+            "replacement": "1",
+            "change": "0 -> 1",
+            "start_byte": 257,
+            "end_byte": 258,
+            "status": "killed",
+            "killed_by": [
+              "tests/test_quote.py::test_big_orders_ship_free"
+            ],
+            "narrowed": true,
+            "tests_covering": [
+              "tests/test_quote.py::test_big_orders_ship_free"
+            ],
+            "tests_run": [
+              "tests/test_quote.py::test_big_orders_ship_free"
+            ]
+          },
+          {
+            "id": "m7",
+            "finding_id": null,
+            "file": "src/shop/quote.py",
+            "line": 18,
+            "function": "quote",
+            "op": "boolean",
+            "original": "False",
+            "replacement": "True",
+            "change": "False -> True",
+            "start_byte": 458,
+            "end_byte": 463,
+            "status": "killed",
+            "killed_by": [
+              "tests/test_quote.py::test_quote_adds_shipping"
+            ],
+            "narrowed": false,
+            "tests_covering": [],
+            "tests_run": [
+              "tests/test_pricing.py::test_bulk_orders_get_20_percent_off",
+              "tests/test_pricing.py::test_loyal_members_get_15_percent_off",
+              "tests/test_pricing.py::test_new_members_pay_full_price",
+              "tests/test_pricing.py::test_small_orders_get_no_bulk_discount",
+              "tests/test_quote.py::test_big_orders_ship_free",
+              "tests/test_quote.py::test_quote_adds_shipping",
+              "tests/test_quote.py::test_quote_returns_a_number",
+              "tests/test_quote.py::test_small_domestic_order_pays_5"
+            ]
+          },
+          {
+            "id": "m8",
+            "finding_id": null,
+            "file": "src/shop/quote.py",
+            "line": 21,
+            "function": "quote",
+            "op": "arithmetic",
+            "original": "+",
+            "replacement": "-",
+            "change": "+ -> -",
+            "start_byte": 594,
+            "end_byte": 595,
+            "status": "killed",
+            "killed_by": [
+              "tests/test_quote.py::test_quote_adds_shipping"
+            ],
+            "narrowed": true,
+            "tests_covering": [
+              "tests/test_quote.py::test_quote_adds_shipping",
+              "tests/test_quote.py::test_quote_returns_a_number"
+            ],
+            "tests_run": [
+              "tests/test_quote.py::test_quote_adds_shipping",
+              "tests/test_quote.py::test_quote_returns_a_number"
+            ]
+          }
+        ],
+        "source": "final-tests/captures/export-json.out",
+        "id_note": "m1..mN: order by file and byte offset (labels for the site, not tool ids); finding_id is refine's short id of a survivor",
+        "tests_run_rule": "derived (internal/mutate/measure.go runSite/covering): a mutant first runs the tests whose footprint holds its line (narrowed=true when that run killed it); a survivor is confirmed with the full suite, and a mutant no footprint covers (e.g. a default argument on a def line) runs the full suite; both have narrowed=false",
+        "tally": {
+          "killed": 6,
+          "survived": 2,
+          "uncovered": 0,
+          "run": 8,
+          "carried": 0,
+          "line": "mutants: 6 killed, 2 survived, 0 uncovered (8 run, 0 carried)",
+          "source": "final-tests/captures/01-measure.out"
+        }
+      },
+      "kills": {
+        "tests": 8,
+        "killed": 6,
+        "attributed": 6,
+        "per_test": [
+          {
+            "test": "tests/test_pricing.py::test_bulk_orders_get_20_percent_off",
+            "finding_id": null,
+            "kills": 1,
+            "unique": 0,
+            "fns": 1,
+            "level": "unit",
+            "level_inferred": true,
+            "in_cover": true,
+            "shadowed_by": []
+          },
+          {
+            "test": "tests/test_pricing.py::test_loyal_members_get_15_percent_off",
+            "finding_id": "6e9a9511",
+            "kills": 1,
+            "unique": 0,
+            "fns": 1,
+            "level": "unit",
+            "level_inferred": true,
+            "in_cover": false,
+            "shadowed_by": [
+              "tests/test_pricing.py::test_bulk_orders_get_20_percent_off"
+            ]
+          },
+          {
+            "test": "tests/test_pricing.py::test_new_members_pay_full_price",
+            "finding_id": "f90a265e",
+            "kills": 0,
+            "unique": 0,
+            "fns": 0,
+            "level": "unit",
+            "level_inferred": true,
+            "in_cover": false,
+            "shadowed_by": []
+          },
+          {
+            "test": "tests/test_pricing.py::test_small_orders_get_no_bulk_discount",
+            "finding_id": "df8c0dfb",
+            "kills": 0,
+            "unique": 0,
+            "fns": 0,
+            "level": "unit",
+            "level_inferred": true,
+            "in_cover": false,
+            "shadowed_by": []
+          },
+          {
+            "test": "tests/test_quote.py::test_big_orders_ship_free",
+            "finding_id": null,
+            "kills": 2,
+            "unique": 2,
+            "fns": 1,
+            "level": "unit",
+            "level_inferred": true,
+            "in_cover": true,
+            "shadowed_by": []
+          },
+          {
+            "test": "tests/test_quote.py::test_quote_adds_shipping",
+            "finding_id": null,
+            "kills": 3,
+            "unique": 2,
+            "fns": 2,
+            "level": "integration",
+            "level_inferred": true,
+            "in_cover": true,
+            "shadowed_by": []
+          },
+          {
+            "test": "tests/test_quote.py::test_quote_returns_a_number",
+            "finding_id": "f3f811ee",
+            "kills": 0,
+            "unique": 0,
+            "fns": 0,
+            "level": "integration",
+            "level_inferred": true,
+            "in_cover": false,
+            "shadowed_by": []
+          },
+          {
+            "test": "tests/test_quote.py::test_small_domestic_order_pays_5",
+            "finding_id": "1b747fe1",
+            "kills": 1,
+            "unique": 0,
+            "fns": 1,
+            "level": "unit",
+            "level_inferred": true,
+            "in_cover": false,
+            "shadowed_by": [
+              "tests/test_quote.py::test_quote_adds_shipping"
+            ]
+          }
+        ],
+        "zero_kill": [
+          {
+            "id": "f90a265e",
+            "test": "tests/test_pricing.py::test_new_members_pay_full_price"
+          },
+          {
+            "id": "df8c0dfb",
+            "test": "tests/test_pricing.py::test_small_orders_get_no_bulk_discount"
+          },
+          {
+            "id": "f3f811ee",
+            "test": "tests/test_quote.py::test_quote_returns_a_number"
+          }
+        ],
+        "shadowed": [
+          {
+            "id": "6e9a9511",
+            "test": "tests/test_pricing.py::test_loyal_members_get_15_percent_off",
+            "shadowed_by": [
+              "tests/test_pricing.py::test_bulk_orders_get_20_percent_off"
+            ]
+          },
+          {
+            "id": "1b747fe1",
+            "test": "tests/test_quote.py::test_small_domestic_order_pays_5",
+            "shadowed_by": [
+              "tests/test_quote.py::test_quote_adds_shipping"
+            ]
+          }
+        ],
+        "headline": "Kills: 8 tests, 6 killed mutants (6 attributed) · 3 kill nothing, 2 shadowed",
+        "source": "final-tests/captures/refine-json.out",
+        "headline_source": "final-tests/captures/03-refine.out",
+        "survivors": [
+          {
+            "id": "eead5bdd",
+            "file": "src/shop/pricing.py",
+            "line": 9,
+            "change": ">= -> >",
+            "function": "shop.pricing/tiered_price"
+          },
+          {
+            "id": "6720f55c",
+            "file": "src/shop/quote.py",
+            "line": 8,
+            "change": ">= -> >",
+            "function": "shop.quote/shipping"
+          }
+        ],
+        "advice": [
+          {
+            "id": "6514a265",
+            "kind": "level",
+            "file": "src/shop/quote.py"
+          },
+          {
+            "id": "1b476403",
+            "kind": "only-guard",
+            "file": "src/shop/pricing.py"
+          },
+          {
+            "id": "65c7d4a7",
+            "kind": "only-guard",
+            "file": "src/shop/pricing.py"
+          },
+          {
+            "id": "e4cbcbb7",
+            "kind": "same-assertion",
+            "file": "tests/test_quote.py"
+          }
+        ]
+      }
+    }
+  ],
+  "steps": {
+    "complexity": {
+      "function": "shipping",
+      "before": {
+        "id": "1fe2b42c",
+        "name": "shipping",
+        "crap": 13.125,
+        "complexity": 7,
+        "coverage": 50,
+        "file": "src/shop/quote.py",
+        "start_line": 5,
+        "end_line": 18
+      },
+      "after": {
+        "id": "1fe2b42c",
+        "name": "shipping",
+        "crap": 3,
+        "complexity": 3,
+        "coverage": 100,
+        "file": "src/shop/quote.py",
+        "start_line": 7,
+        "end_line": 10
+      },
+      "after_new": {
+        "id": "a632b501",
+        "name": "region_rate",
+        "crap": 2,
+        "complexity": 2,
+        "coverage": 100,
+        "file": "src/shop/quote.py",
+        "start_line": 13,
+        "end_line": 15
+      },
+      "offenders_before": {
+        "over": 1,
+        "functions": 4
+      },
+      "offenders_after": {
+        "over": 0,
+        "functions": 5
+      },
+      "tests_added": 0,
+      "source": [
+        "start/captures/assay-crap-all-json.out",
+        "complexity-refactor/captures/assay-crap-all-json.out",
+        "start/captures/assay-json.out",
+        "complexity-refactor/captures/assay-json.out"
+      ]
+    },
+    "duplicates": {
+      "before": [
+        {
+          "id": "0b2a7793",
+          "score": 1,
+          "a": {
+            "name": "member_price",
+            "file": "src/shop/pricing.py",
+            "start_line": 4,
+            "end_line": 9,
+            "nodes": 68
+          },
+          "b": {
+            "name": "bulk_price",
+            "file": "src/shop/pricing.py",
+            "start_line": 12,
+            "end_line": 17,
+            "nodes": 68
+          }
+        }
+      ],
+      "after_pairs": 0,
+      "threshold": 0.8,
+      "closest_after": {
+        "id": "fc6314fb",
+        "score": 0.25,
+        "a": {
+          "name": "tiered_price",
+          "file": "src/shop/pricing.py",
+          "start_line": 7,
+          "end_line": 11,
+          "nodes": 50
+        },
+        "b": {
+          "name": "shipping",
+          "file": "src/shop/quote.py",
+          "start_line": 7,
+          "end_line": 10,
+          "nodes": 46
+        }
+      },
+      "tests_added": 0,
+      "source": [
+        "complexity-refactor/captures/assay-json.out",
+        "duplicate-refactor/captures/assay-json.out",
+        "duplicate-refactor/captures/assay-dry-all-json.out"
+      ]
+    },
+    "equivalence": {
+      "command": "python equivalence.py start complexity-refactor duplicate-refactor final-tests",
+      "exit": 0,
+      "output": "start vs complexity-refactor: 840 calls, 0 differences\nstart vs duplicate-refactor: 840 calls, 0 differences\nstart vs final-tests: 840 calls, 0 differences\n",
+      "source": "equivalence.out"
+    }
+  },
+  "commands": [
+    {
+      "command": "coderefinery measure --suite unit --per-test --mutants -- pytest",
+      "exit": 0,
+      "stdout": "Measured snapshot 1, tree 662444bcaad6\n\nProject  Suite  Runner  Action  Tests                          Layers\n.        unit   pytest  ran     8 passed, 0 failed, 0 skipped  results coverage footprints mutants\n\n. unit: mutants: 6 killed, 2 survived, 0 uncovered (8 run, 0 carried)\n",
+      "source": "final-tests/captures/01-measure.out"
+    },
+    {
+      "command": "coderefinery assay",
+      "exit": 0,
+      "stdout": "assay · snapshot 1 · tree 662444bcaad6\n\nCRAP: 0 of 6 functions at CRAP ≥ 10.0\n\nDuplicates: 0 pairs at score ≥ 0.80\n\nDuplicate JSX: 0 subtree pairs at score ≥ 0.80\n\nReact: 0 over a limit in 0 components and 0 hooks\n",
+      "source": "final-tests/captures/02-assay.out"
+    },
+    {
+      "command": "coderefinery refine",
+      "exit": 3,
+      "stdout": "refine · snapshot 1 · tree 662444bcaad6\n\nGaps: 2 survivors, 0 uncovered, 0 untested arms (python branch)\nID        Where                  Function                   Gap\neead5bdd  src/shop/pricing.py:9  shop.pricing/tiered_price  survived: >= -> >\n6720f55c  src/shop/quote.py:8    shop.quote/shipping        survived: >= -> >\n\nKills: 8 tests, 6 killed mutants (6 attributed) · 3 kill nothing, 2 shadowed\nID        Test                                                           Kills  Unique  Fns  Level         Shadowed by\n6e9a9511  tests/test_pricing.py::test_loyal_members_get_15_percent_off       1       0    1  unit~         tests/test_pricing.py::test_bulk_orders_get_20_percent_off\n1b747fe1  tests/test_quote.py::test_small_domestic_order_pays_5              1       0    1  unit~         tests/test_quote.py::test_quote_adds_shipping\nf90a265e  tests/test_pricing.py::test_new_members_pay_full_price             0       0    0  unit~         (no kills; runs 2 fns)\ndf8c0dfb  tests/test_pricing.py::test_small_orders_get_no_bulk_discount      0       0    0  unit~         (no kills; runs 2 fns)\nf3f811ee  tests/test_quote.py::test_quote_returns_a_number                   0       0    0  integration~  (no kills; runs 6 fns)\n          tests/test_quote.py::test_quote_adds_shipping                      3       2    2  integration~  -\n          tests/test_quote.py::test_big_orders_ship_free                     2       2    1  unit~         -\n          tests/test_pricing.py::test_bulk_orders_get_20_percent_off         1       0    1  unit~         -\n\nFootprints: python branch: 8 tests, 3 findings\nID        Finding         Detail\n1b476403  only guard      tests/test_pricing.py::test_bulk_orders_get_20_percent_off is the only guard of shop.pricing/tiered_price for 1 mutant: src/shop/pricing.py:10 * -> / · no test targets it\n65c7d4a7  only guard      tests/test_pricing.py::test_loyal_members_get_15_percent_off is the only guard of shop.pricing/tiered_price for 1 mutant: src/shop/pricing.py:10 * -> / · no test targets it\ne4cbcbb7  same assertion  assert shipping(150, False, \"domestic\") == 0 · tests/test_quote.py:5 test_big_orders_ship_free, tests/test_quote.py:9 test_small_domestic_order_pays_5 · target shop.quote/shipping\n\nDuplicated tests: 0 pairs at score ≥ 0.80\n\nSame function, different levels: 1 function tested at several levels\nID        Function                  Levels                                                                                                           Advice\n6514a265  shop.quote defn/shipping  unit 3 (test_big_orders_ship_free, test_small_domestic_order_pays_5) · integration 1 (test_quote_adds_shipping)  keep unit; integration adds no kills here\n",
+      "source": "final-tests/captures/03-refine.out"
+    }
+  ]
+}

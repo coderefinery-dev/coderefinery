@@ -1,0 +1,61 @@
+/* impact: only this section's rules, namespaced under .sec-impact. Ground: furnace (transparent on the live page while
+   the forge canvas runs, see page.css). The 1440 x 900 stage is absolute-positioned, as in the Pen frame. */
+.sec-impact { position: relative; width: 1440px; height: 900px; background: var(--furnace); overflow: hidden; }
+.sec-impact::before { content: ""; position: absolute; left: 0; top: 0; width: 100%; height: 1px; background: var(--seam); z-index: 60; transform: scaleY(0.5); transform-origin: top; }
+.sec-impact .imp-stage { position: relative; transform: translateY(0.5px); width: 1440px; height: 900px; overflow: hidden; }
+.sec-impact .imp-stage > * { position: absolute; }
+.sec-impact .imp-rules { left: 0; top: 0; width: 1440px; height: 900px; }
+.sec-impact .imp-rules i { position: absolute; top: 0; width: 1px; height: 900px; background: #ffffff04; }
+
+.sec-impact .imp-title { left: 64px; top: 144px; width: 600px; margin: 0; font: 600 52px/58px var(--f-title); color: var(--chalk); }
+.sec-impact .imp-lede { left: 64px; top: 372px; width: 560px; font: 400 16px/26px var(--f-text); color: var(--ash); }
+.sec-impact .stages { left: 64px; top: 499.5px; }
+
+.sec-impact .imp-chip { left: 700px; top: 96px; display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; background: var(--fslab); outline: 1px solid #2e2420; outline-offset: -0.5px; transition: box-shadow .5s, outline-color .5s; }
+.sec-impact .imp-chip__file { font: 400 14px/normal var(--f-code); color: var(--chalk); white-space: nowrap; }
+.sec-impact .imp-chip__what { font: 400 12px/13px var(--f-code); color: var(--ash); white-space: nowrap; transition: color .5s; }
+.sec-impact .imp-stage[data-chip="1"] .imp-chip { outline-color: var(--molten); box-shadow: 0 0 14px #ff6a1a55; }
+.sec-impact .imp-stage[data-chip="1"] .imp-chip__what { color: var(--molten); }
+
+.sec-impact .imp-field { left: 0; top: 0; width: 1440px; height: 900px; }
+.sec-impact .imp-cell { position: absolute; width: 10px; height: 10px; border-radius: 2px; background: #ecedefcc; transition: background-color .5s, opacity .15s, width .4s, height .4s, margin .4s, box-shadow .4s; }
+.sec-impact .imp-stage[data-dim="1"] .imp-cell { background: #3a302c; box-shadow: none; }
+.sec-impact .imp-stage[data-dim="1"] .imp-cell[data-lit="1"] { width: 12px; height: 12px; margin: -1px 0 0 -1px; background: var(--molten); box-shadow: 0 0 14px #ff6a1aff; }
+.sec-impact .imp-stage[data-fin="1"] .imp-cell { background: #2a221f; }
+.sec-impact .imp-stage[data-fin="1"] .imp-cell[data-lit="1"] { background: var(--molten); }
+.sec-impact .imp-foot { left: 0; top: 0; width: 1440px; height: 900px; overflow: visible; filter: drop-shadow(0 0 4px #ff6a1aaa); }
+.sec-impact .imp-caption { left: 700px; top: 640px; font: 400 12px/normal var(--f-code); color: var(--ash); white-space: nowrap; }
+.sec-impact .imp-stage[data-fin="1"] .imp-caption { color: var(--molten); }
+
+.sec-impact .imp-bars { left: 0; top: 0; width: 1440px; height: 900px; opacity: 0; pointer-events: none; }
+.sec-impact .imp-bars > * { position: absolute; }
+.sec-impact .imp-bars__head { left: 700px; top: 690px; font: 400 11px/normal var(--f-text); color: var(--ash); white-space: nowrap; }
+.sec-impact .imp-bar__repo { left: 700px; font: 400 11px/normal var(--f-code); color: var(--ash); white-space: nowrap; }
+.sec-impact .imp-bar__track { left: 800px; width: 560px; height: 6px; border-radius: 3px; background: #2a221f; }
+.sec-impact .imp-bar__fill { left: 800px; width: 0; height: 6px; border-radius: 3px; background: var(--molten); box-shadow: 0 0 6px #ff6a1aaa; }
+.sec-impact .imp-bar__val { left: 1310px; font: 400 11px/normal var(--f-num); color: var(--chalk); white-space: nowrap; }
+.sec-impact .imp-floor { left: 0; top: 880px; width: 1440px; box-shadow: 0 0 10px #ff6a1aaa; }
+
+/* narrow page: one column in reading order (impact.ts); the figure is the stage's field + footprints window (FIG)
+   scaled to the column (--fig-k), the shares are rows of a fluid track, the floor closes the section */
+html[data-narrow] .sec-impact { height: auto; }
+html[data-narrow] .sec-impact .imp-stage { display: flex; flex-direction: column; gap: 24px; width: auto; height: auto; padding: var(--pad-n) var(--gutter-n) 0; overflow: visible; transform: none; }
+html[data-narrow] .sec-impact .imp-stage > * { position: relative; left: auto; top: auto; }
+html[data-narrow] .sec-impact .imp-title { width: auto; max-width: 600px; font-size: var(--h2-n); line-height: 1.1; }
+html[data-narrow] .sec-impact .imp-lede { width: auto; max-width: 560px; }
+html[data-narrow] .sec-impact .stages { margin-top: 8px; }
+html[data-narrow] .sec-impact .imp-chip { align-self: flex-start; max-width: 100%; margin-top: 16px; }
+html[data-narrow] .sec-impact .imp-chip__file, html[data-narrow] .sec-impact .imp-chip__what { white-space: normal; overflow-wrap: anywhere; line-height: 18px; }
+html[data-narrow] .sec-impact .imp-fig { width: 100%; max-width: 572px; aspect-ratio: 572 / 470; margin-top: -24px; overflow: clip; }
+html[data-narrow] .sec-impact .imp-fig__world { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; transform-origin: 0 0; transform: scale(var(--fig-k, 1)) translate(-700px, -148px); }
+html[data-narrow] .sec-impact .imp-fig__world > * { position: absolute; }
+html[data-narrow] .sec-impact .imp-caption { font-size: 13px; }
+html[data-narrow] .sec-impact .imp-bars { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 572px; height: auto; transition: opacity 0.3s; }
+html[data-narrow] .sec-impact .imp-bars > * { position: relative; left: auto; top: auto; }
+html[data-narrow] .sec-impact .imp-bars__head { font-size: 12px; line-height: 18px; white-space: normal; }
+html[data-narrow] .sec-impact .imp-bar { display: grid; grid-template-columns: 96px minmax(0, 1fr) 48px; align-items: center; gap: 12px; }
+html[data-narrow] .sec-impact .imp-bar__repo, html[data-narrow] .sec-impact .imp-bar__val { position: static; font-size: 12px; }
+html[data-narrow] .sec-impact .imp-bar__val { text-align: right; }
+html[data-narrow] .sec-impact .imp-bar__track { position: relative; left: auto; width: auto; }
+html[data-narrow] .sec-impact .imp-bar__fill { position: absolute; left: 0; top: 0; }
+html[data-narrow] .sec-impact .imp-floor { left: auto; top: auto; width: auto; margin: 32px calc(-1 * var(--gutter-n)) 0; }

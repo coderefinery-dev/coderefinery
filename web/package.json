@@ -1,0 +1,25 @@
+{
+  "name": "coderefinery-web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5180 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "deploy": "npm run build && npm_config_cache=../.local/npm-cache npx --yes wrangler@latest pages deploy dist --project-name coderefinery --branch main --commit-dirty=true",
+    "test:visual": "vitest run --config vitest.visual.config.ts",
+    "test:visual:update": "UPDATE_BASELINES=1 vitest run --config vitest.visual.config.ts tests/visual/regression.test.ts",
+    "sync:forge": "node scripts/sync-forge.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/pngjs": "^6.0.5",
+    "pixelmatch": "^8.0.0",
+    "playwright": "^1.65.0",
+    "pngjs": "^7.0.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.0"
+  }
+}

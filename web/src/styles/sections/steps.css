@@ -1,0 +1,66 @@
+/* steps: only this section's rules, namespaced under .sec-steps. Ground: coke (transparent on the live page while the
+   forge canvas runs, see page.css). Geometry from the Pen frames (design px, border-box). */
+.sec-steps { position: relative; width: 1440px; padding: 56px 64px 0; background: var(--coke); color: var(--chalk); }
+
+/* title row */
+.sec-steps .steps__head { display: flex; align-items: flex-end; justify-content: space-between; height: 66px; padding-bottom: 28px; }
+.sec-steps .steps__title { margin: 0; font-family: var(--f-title); font-weight: 600; font-size: 36px; line-height: 38px; color: var(--chalk); white-space: nowrap; }
+.sec-steps .steps__note { margin: 0; font-family: var(--f-text); font-weight: 400; font-size: 11px; line-height: normal; color: var(--ash); white-space: nowrap; }
+
+/* one step body */
+.sec-steps .steps__body { padding: 24.5px 0 39.5px; } /* Pen: 24 + 40 on a half-px grid; whole-px total height */
+.sec-steps .steps__inner { display: flex; flex-direction: column; padding: 40px 0 36px; }
+.sec-steps .steps__step-head { padding-bottom: 36px; } /* owner 2026-12-06: more room between the lead and the first finding (Pen: 20) */
+.sec-steps .steps__op { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.sec-steps .steps__lead { margin: 0; font-family: var(--f-text); font-weight: 400; font-size: 18px; line-height: 27px; color: var(--chalk); }
+.sec-steps .steps__chip { display: inline-flex; padding: 2px 8px; background: var(--slab); border-radius: 2px; outline: 1px solid var(--seam); outline-offset: -0.5px; }
+.sec-steps .steps__chip code { font-family: var(--f-code); font-weight: 400; font-size: 16px; line-height: normal; color: var(--molten); white-space: nowrap; }
+.sec-steps .steps__quote { margin: 0; font-family: var(--f-text); font-style: italic; font-weight: 400; font-size: 13px; line-height: normal; color: var(--ash); }
+.sec-steps .steps__rows { display: flex; flex-direction: column; width: 100%; }
+
+/* step 05: the gate copy + the hold stamp */
+.sec-steps .steps__gate { display: flex; align-items: flex-start; gap: 56px; padding: 40px 0; }
+.sec-steps .steps__gate-copy { display: flex; flex-direction: column; gap: 16px; flex: 1 1 0; min-width: 0; }
+.sec-steps .steps__gate-title { margin: 0; font-family: var(--f-title); font-weight: 600; font-size: 22px; line-height: 23px; color: var(--chalk); }
+
+/* live page: all five bodies in one grid cell (stage height = the tallest), swapped on a clock (steps/stage.ts).
+   Items read --p (lead, quote, rows: fade + rise 16 px); the body reads --out (fade + rise 8 px). */
+.sec-steps .steps__stage { display: grid; }
+.sec-steps .steps__stage > .steps__body { grid-area: 1 / 1; align-self: start; opacity: calc(1 - var(--out, 0)); translate: 0 calc(var(--out, 0) * -8px); }
+.sec-steps .steps__stage > .steps__body[data-hidden] { visibility: hidden; }
+.sec-steps [data-sw] { opacity: var(--p, 1); translate: 0 calc((1 - var(--p, 1)) * 16px); }
+.sec-steps [data-sw][data-draw] { opacity: 1; translate: none; }
+
+/* settled page: five stacked steps, each under its own tab row */
+.sec-steps .steps__stack { scroll-margin-top: 24px; }
+.sec-steps .steps__stack + .steps__stack { margin-top: 24px; }
+
+/* text lands on whole px; Pen's sits on half px here: nudge (transforms, so the layout stays Pen's) */
+.sec-steps .steps__lead { transform: translateY(-0.5px); }
+.sec-steps .steps__quote { transform: translateY(-1.5px); }
+
+/* narrow page (./steps/narrow.ts): title + note, the tab rail (a horizontal scroller), then the five steps stacked,
+   each under its step mark (the active tab's look: seam rule with the molten beam, number, key, title) */
+html[data-narrow] .sec-steps { padding: var(--pad-n) var(--gutter-n) 24px; }
+html[data-narrow] .sec-steps .steps__head { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 10px; height: auto; padding-bottom: 24px; }
+html[data-narrow] .sec-steps .steps__title { font-size: var(--h2-n); line-height: 1.08; white-space: normal; }
+html[data-narrow] .sec-steps .steps__note { font-size: 12px; line-height: 18px; white-space: normal; }
+html[data-narrow] .sec-steps .steps__rail { margin: 0 calc(-1 * var(--gutter-n)); padding: 0 var(--gutter-n); }
+html[data-narrow] .sec-steps .steps__rail .tabs { --tab-w: 224px; width: calc(var(--tab-w) * var(--tab-n, 5)); }
+html[data-narrow] .sec-steps .steps__rail .tabs__tab { flex: 0 0 var(--tab-w); }
+html[data-narrow] .sec-steps .steps__stack { padding-top: 40px; scroll-margin-top: 8px; }
+html[data-narrow] .sec-steps .steps__stack + .steps__stack { margin-top: 0; }
+html[data-narrow] .sec-steps .steps__mark { position: relative; display: flex; flex-direction: column; gap: 8px; padding-top: 18px; border-top: 1px solid var(--seam); }
+html[data-narrow] .sec-steps .steps__mark::before { content: ""; position: absolute; left: 0; top: -2px; width: min(200px, 50%); height: 3px; background: var(--molten); }
+html[data-narrow] .sec-steps .steps__mark-meta { display: flex; align-items: center; gap: 10px; }
+html[data-narrow] .sec-steps .steps__mark-num { font: 400 13px/normal var(--f-num); color: var(--molten); }
+html[data-narrow] .sec-steps .steps__mark-key { font: 400 12px/normal var(--f-text); letter-spacing: 1px; color: var(--ash); }
+html[data-narrow] .sec-steps .steps__mark-title { font: 600 24px/1.15 var(--f-title); color: var(--chalk); }
+html[data-narrow] .sec-steps .steps__body { padding: 0; }
+html[data-narrow] .sec-steps .steps__inner { padding: 20px 0 0; }
+html[data-narrow] .sec-steps .steps__lead { font-size: 17px; line-height: 26px; transform: none; }
+html[data-narrow] .sec-steps .steps__chip code { white-space: normal; overflow-wrap: anywhere; }
+html[data-narrow] .sec-steps .steps__quote { font-size: 14px; line-height: 21px; margin-bottom: 8px; transform: none; }
+html[data-narrow] .sec-steps .steps__gate { flex-direction: column; gap: 32px; padding: 20px 0 0; }
+html[data-narrow] .sec-steps .steps__gate-copy { flex: none; width: 100%; }
+html[data-narrow] .sec-steps .steps__gate-title { line-height: 28px; }

@@ -1,0 +1,28 @@
+/* FindingRow (src/components/finding-row.ts) */
+.finding { position: relative; display: flex; align-items: flex-start; gap: 24px; width: 100%; padding: 16px 0; }
+.finding::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--seam); transform: translateY(-0.5px); }
+.finding__how { display: flex; flex-direction: column; gap: 4px; flex: 1 1 0; min-width: 0; }
+.finding__name { font-family: var(--f-code); font-weight: 400; font-size: 15px; line-height: normal; color: var(--chalk); white-space: nowrap; }
+.finding__text { font-family: var(--f-text); font-weight: 400; font-size: 14px; line-height: 20px; color: var(--chalk); }
+.finding__gap { display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; width: 280px; }
+.finding__gap-key { font-family: var(--f-text); font-weight: 400; font-size: 10px; line-height: normal; letter-spacing: 1px; color: var(--ash); white-space: nowrap; }
+.finding__gap-text { font-family: var(--f-text); font-weight: 400; font-size: 13px; line-height: 18px; color: var(--ash); }
+.finding__example { flex-shrink: 0; width: 150px; min-height: 1px; }
+/* Pen sets these glyphs a little lower than Chromium's line box does (layout keeps Pen's row heights) */
+.finding__name { transform: translateY(0.5px); }
+.finding__text, .finding__gap-text { transform: translateY(1px); }
+/* narrow page: the row stacks (what it does, the gap it closes, the pill); tablets keep the row with a narrower gap */
+html[data-narrow] .finding { flex-direction: column; gap: 10px; }
+html[data-narrow] .finding__name { white-space: normal; }
+html[data-narrow] .finding__how { flex: none; width: 100%; }
+html[data-narrow] .finding__gap { width: 100% !important; /* over FindingRow's inline gapWidth */ }
+html[data-narrow] .finding__gap-key { font-size: 12px; }
+html[data-narrow] .finding__gap-text { font-size: 14px; line-height: 20px; }
+html[data-narrow] .finding__example { width: auto; min-height: 0; }
+html[data-narrow] .finding__example:empty { display: none; }
+@media (min-width: 720px) {
+  html[data-narrow] .finding { flex-direction: row; gap: 20px; }
+  html[data-narrow] .finding__how { flex: 1 1 0; width: auto; }
+  html[data-narrow] .finding__gap { width: 200px !important; }
+  html[data-narrow] .finding__example, html[data-narrow] .finding__example:empty { display: block; width: 140px; }
+}

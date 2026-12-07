@@ -1,0 +1,26 @@
+*, ::before, ::after { box-sizing: border-box; }
+
+html { background: var(--coke); color: var(--chalk); -webkit-text-size-adjust: 100%; }
+body { margin: 0; font-family: var(--f-text); font-size: 16px; background: var(--coke); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, h4, p, figure, ul, ol { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; border-radius: 0; }
+input, textarea, select { font: inherit; border-radius: 0; }
+img, svg { display: block; }
+* { border-radius: 0; }
+:focus-visible { outline: 2px solid var(--molten); outline-offset: 2px; }
+
+/* settled mode (frame.html, ?settled=1): render final state, no motion at all */
+[data-settled] *, [data-settled] *::before, [data-settled] *::after {
+  animation: none !important;
+  transition: none !important;
+  caret-color: transparent !important;
+  scroll-behavior: auto !important;
+}
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* frame.html: one section at 1440 x its design height (src/frame.ts sets the height) */
+.frame-body { margin: 0; overflow: hidden; }
+#frame { position: absolute; left: 0; top: 0; width: 1440px; overflow: hidden; }

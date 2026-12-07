@@ -1,0 +1,106 @@
+/* ---- Logo ---- */
+.logo { display: inline-flex; align-items: center; gap: 1px; font-family: var(--f-logo); font-weight: 700; font-size: 22px; line-height: 28px; letter-spacing: -0.95px; white-space: nowrap; }
+.logo__code { color: var(--chalk); }
+.logo__refinery { color: var(--molten); }
+.logo__cursor { width: 10px; height: 19px; background: var(--molten); flex-shrink: 0; }
+
+/* ---- Reading (the article: tag, figure, label, source). Item of a reveal group: each part reveals in its own slice of the item's --p ---- */
+.reading { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; --reading-c: var(--ember); }
+.reading[data-tone="slag"] { --reading-c: var(--slag); }
+.reading[data-tone="ingot"] { --reading-c: var(--ingot); }
+.reading[data-rv] { opacity: 1; translate: none; }
+.reading > * { --q: clamp(0, calc((var(--p, 1) - var(--a, 0)) / 0.3), 1); opacity: var(--q); translate: 0 calc((1 - var(--q)) * 12px); margin: 0; }
+.reading__figure { --a: 0.25; }
+.reading__label { --a: 0.5; }
+.reading__source { --a: 0.65; }
+.reading__tag { display: flex; align-items: center; gap: 10px; font-family: var(--f-text); font-weight: 400; font-size: 12px; color: var(--reading-c); }
+.reading__mark { flex-shrink: 0; width: 6px; height: 6px; background: var(--reading-c); }
+.reading__figure { font-family: var(--f-num); font-weight: 400; font-size: 52px; letter-spacing: -2px; line-height: normal; color: var(--chalk); white-space: nowrap; }
+.reading__figure[data-hot] { color: var(--slag); }
+/* the glow of a live figure comes on after its count has landed (the lamp switches on when the item has revealed) */
+.reading__figure[data-hot]:not([data-lamp-wait]), .reading__figure[data-hot][data-on] { filter: drop-shadow(0 0 14px #ff4d4d55); transition: filter 300ms ease-out 900ms; }
+.reading__label { font-family: var(--f-text); font-weight: 400; font-size: 15px; line-height: 21px; color: var(--chalk); }
+.reading__source { display: flex; margin-top: -2px; font-size: 12px; }
+
+/* ---- SourceLink ---- */
+.src { display: inline-flex; align-items: center; gap: 8px; font-family: var(--f-code); font-size: 12px; line-height: 13px; color: var(--link); white-space: nowrap; }
+.src__icon { width: 12px; height: 12px; margin-left: 2.5px; flex-shrink: 0; }
+.src:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.src:hover { color: var(--chalk); }
+.src:hover .src__icon { color: var(--link); }
+
+/* ---- Highlight: tint + molten bar wipe in with the item's --p ---- */
+.hl { position: relative; isolation: isolate; display: flex; width: fit-content; margin-left: -1px; padding: 2px 8px 2px 10px; color: var(--chalk); white-space: nowrap; }
+.hl::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--tint-molten); border-left: 2px solid var(--molten); transform-origin: 0 50%; scale: var(--p, 1) 1; }
+.hl__text { opacity: var(--p, 1); }
+[data-highlight][data-rv] { opacity: 1; translate: none; }
+
+/* ---- CommandTag (a lamp: ash until its row has revealed, then molten) ---- */
+.ctag { display: inline-block; padding: 4px 10px; font-family: var(--f-code); font-weight: 400; font-size: 14px; line-height: 16px; color: var(--lamp-c); outline: 1px solid var(--lamp-c); outline-offset: -0.5px; white-space: nowrap; }
+
+/* ---- SpecStrip ---- */
+.spec { display: flex; margin: 0; }
+.spec__cell { display: flex; flex-direction: column; flex: 1 1 0; gap: 6px; min-width: 0; padding: 18px 20px; border-right: 1px solid var(--seam); }
+.spec__cell:last-child { border-right: 0; }
+.spec__key { margin: 0; font-family: var(--f-text); font-weight: 400; font-size: 11px; letter-spacing: 1px; line-height: normal; color: var(--ash); white-space: nowrap; }
+.spec__value { margin: 0; font-family: var(--f-code); font-weight: 400; font-size: 15px; line-height: 16px; color: var(--chalk); white-space: nowrap; position: relative; top: 1px; }
+
+/* ---- Proximity effect (src/motion/proximity.ts sets --prox-a / --prox-i, translates for the magnet) ---- */
+[data-proximity] { position: relative; --prox-a: -60deg; --prox-i: 0; --prox-arc: #ffe2cc; will-change: transform; }
+[data-proximity="secondary"] { --prox-arc: #ff6a1acc; }
+[data-proximity="secondary"]::after { padding: 1px; }
+[data-proximity]::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; padding: 2px;
+  background: conic-gradient(from calc(var(--prox-a) - 30deg) at 50% 50%, transparent 0deg, var(--prox-arc) 8deg, var(--prox-arc) 52deg, transparent 60deg, transparent 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: var(--prox-i);
+}
+[data-proximity]:focus-visible { outline: none; }
+[data-proximity]:focus-visible::after, [data-proximity]:focus-within::after { background: var(--prox-arc); opacity: 1; }
+
+/* ---- Command box ---- */
+.cmd { display: flex; align-items: center; gap: 14px; height: 48px; padding: 0 18px; background: var(--slab); box-shadow: inset 0 0 0 1px var(--seam); font-family: var(--f-code); font-size: 15px; white-space: nowrap; }
+.cmd__prompt { color: var(--molten); }
+.cmd__command { color: var(--chalk); font: inherit; }
+.cmd__copy { margin-left: auto; font-family: var(--f-text); font-size: 12px; color: var(--ash); position: relative; z-index: 1; }
+.cmd__copy:hover, .cmd[data-copied="1"] .cmd__copy { color: var(--chalk); }
+
+/* stamp variant (install tag): outline is the draw border, content in .cmd__body, glow follows the proximity effect */
+.cmd--stamp { display: block; height: auto; width: 100%; padding: 28px; gap: 0; background: none; box-shadow: none; filter: drop-shadow(0 0 12px #ff6a1a30); font-family: var(--f-text); font-size: 13px; white-space: normal; }
+.cmd--stamp:active { filter: none; }
+.cmd--stamp:active::after { opacity: 0; }
+.cmd--stamp .draw__svg { left: -1px; top: -1px; width: calc(100% + 2px); height: calc(100% + 2px); }
+.cmd--stamp .cmd__body { display: flex; flex-direction: column; gap: 18px; }
+.cmd--stamp .cmd__title { margin: 0; font-family: var(--f-num); font-size: 11px; letter-spacing: 2px; line-height: normal; color: var(--molten); white-space: nowrap; }
+.cmd--stamp .cmd__block { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 100%; padding: 14px 16px; background: var(--slab); border-radius: 2px; outline: 1px solid var(--seam); outline-offset: -0.5px; text-align: left; font-family: var(--f-code); }
+.cmd--stamp .cmd__line { position: relative; top: -1px; display: flex; gap: 12px; font-size: 20px; line-height: 22px; white-space: nowrap; }
+.cmd--stamp .cmd__line:not([data-first]) { padding-left: 24px; }
+.cmd--stamp .cmd__tok { color: var(--chalk); }
+.cmd--stamp .cmd__tok--symbol { color: var(--code-symbol); }
+.cmd--stamp .cmd__tok--value { color: var(--code-value); }
+.cmd--stamp .cmd__prompt { color: var(--molten); }
+.cmd--stamp .cmd__copied { position: absolute; right: 10px; top: 8px; font-family: var(--f-text); font-size: 12px; color: var(--chalk); }
+.cmd--stamp .cmd__copied:empty { display: none; }
+.cmd--stamp .cmd__rule { display: block; width: 100%; height: 1px; background: var(--seam); }
+.cmd--stamp .cmd__note { position: relative; top: 1px; margin: 0; font-size: 13px; line-height: 20px; color: var(--ash); }
+.cmd--stamp[data-compact] { padding: 20px 24px; }
+.cmd--stamp[data-compact] .cmd__body { gap: 12px; }
+.cmd--stamp[data-compact] .cmd__block { padding: 10px 14px; }
+.cmd--stamp[data-compact] .cmd__line { font-size: 16px; line-height: 18px; }
+
+/* ---- narrow page (src/page/mode.ts): shared components reflow, labels at 12 px at least, touch targets 44 px ---- */
+html[data-narrow] .spec__key { font-size: 12px; }
+html[data-narrow] .spec__value { white-space: normal; line-height: 19px; top: 0; }
+/* the widest figure ("8.3 → 12.3%", ~7.9 em) fits its cell: sized by the cell (a size container on the narrow page) */
+html[data-narrow] .reading__figure { font-size: min(52px, 12.2cqi); }
+/* a source link is a 44 px tall touch target; its text may wrap */
+html[data-narrow] .src { min-height: 44px; align-items: center; white-space: normal; line-height: 16px; }
+html[data-narrow] .reading__source { margin-top: -10px; margin-bottom: -10px; }
+html[data-narrow] .hl { white-space: normal; max-width: 100%; }
+html[data-narrow] .cmd--stamp { padding: 20px; }
+html[data-narrow] .cmd--stamp .cmd__title { font-size: 12px; }
+html[data-narrow] .cmd--stamp .cmd__block { padding: 12px; min-height: 44px; }
+html[data-narrow] .cmd--stamp .cmd__line { flex-wrap: wrap; column-gap: 0.6em; font-size: clamp(15px, 4.4vw, 20px); line-height: 1.15; }
+html[data-narrow] .cmd--stamp .cmd__line:not([data-first]) { padding-left: 1.2em; }
+html[data-narrow] .cmd--stamp .cmd__note { font-size: 14px; line-height: 21px; }

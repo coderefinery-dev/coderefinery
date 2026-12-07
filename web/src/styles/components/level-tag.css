@@ -1,0 +1,11 @@
+/* LevelTag (spec Q8GK0x): UNIT / INTEGRATION / E2E chips and their legend columns. */
+.level { --level-c: var(--code-symbol); }
+.level[data-level="integration"] { --level-c: var(--level-integration); }
+.level[data-level="e2e"] { --level-c: var(--level-e2e); }
+.level-tag { display: inline-block; padding: 2px 8px; border-radius: 2px; outline: 1px solid var(--level-c); outline-offset: -0.5px; font: 400 10px/normal var(--f-num); letter-spacing: 1px; color: var(--level-c); }
+.level-col { display: flex; flex-direction: column; gap: 8px; flex: 1 1 0; padding-top: 14px; border-top: 2px solid var(--level-c); }
+.level-col__name { font: 400 11px/normal var(--f-num); letter-spacing: 1px; color: var(--level-c); }
+.level-col__text { font: 400 13px/20px var(--f-text); color: var(--ash); }
+/* narrow page: labels at 12 px, the legend text at 14 */
+html[data-narrow] .level-tag, html[data-narrow] .level-col__name { font-size: 12px; }
+html[data-narrow] .level-col__text { font-size: 14px; line-height: 21px; }

@@ -1,0 +1,26 @@
+/* release: only this section's rules, namespaced under .sec-release. Ground: coke. */
+.sec-release { position: relative; width: 1440px; height: 333px; background: var(--coke); border-top: 1px solid var(--seam); padding: 88px 64px; display: flex; align-items: flex-end; gap: 80px; overflow: hidden; }
+.sec-release .release__copy { flex: 1 1 0; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.sec-release .release__eyebrow { font: 400 12px/normal var(--f-num); color: var(--ash); white-space: pre; }
+.sec-release .release__lines { margin: 0; display: flex; flex-direction: column; gap: 6px; font: 600 34px/39px var(--f-title); color: var(--chalk); }
+.sec-release .release__line--ash { color: var(--ash); }
+.sec-release .release__sign { width: 440px; flex-shrink: 0; display: flex; flex-direction: column; gap: 13.5px; }
+.sec-release .sig { display: block; width: 100%; padding: 14px 18px 15px; border-radius: 2px; text-align: left; cursor: pointer; }
+.sec-release .sig__content { display: flex; gap: 12px; font: 400 16px/normal var(--f-code); position: relative; }
+.sec-release .sig__prompt { color: var(--molten); }
+.sec-release .sig__command { display: flex; gap: 10px; font: inherit; color: var(--chalk); }
+.sec-release .sig__tok--symbol { color: var(--code-symbol); }
+.sec-release .sig__tok--value { color: var(--code-value); }
+.sec-release .sig__copied { position: absolute; right: -8px; top: 1px; font: 400 12px/normal var(--f-text); color: var(--chalk); }
+.sec-release .sig__copied:empty { display: none; }
+.sec-release .release__rule { width: 100%; }
+.sec-release .release__caption { font: 400 12px/normal var(--f-text); color: var(--ash); }
+
+/* narrow page: the lines, then the command box full width (its tokens wrap), the rule and the caption */
+html[data-narrow] .sec-release { height: auto; flex-direction: column; align-items: stretch; gap: 32px; padding: var(--pad-n) var(--gutter-n) calc(var(--pad-n) + 16px); }
+html[data-narrow] .sec-release .release__copy { flex: none; }
+html[data-narrow] .sec-release .release__lines { font-size: clamp(24px, 6.2vw, 34px); line-height: 1.18; }
+html[data-narrow] .sec-release .release__sign { width: 100%; max-width: 520px; }
+html[data-narrow] .sec-release .sig { min-height: 44px; }
+html[data-narrow] .sec-release .sig__command { flex: 1 1 0; flex-wrap: wrap; column-gap: 10px; min-width: 0; }
+html[data-narrow] .sec-release .sig__copied { position: static; margin-left: auto; }

@@ -1,0 +1,43 @@
+:root {
+  /* palette (docs/branding.md, locked) */
+  --coke: #0b0c0e;
+  --slab: #131417;
+  --seam: #26282e;
+  --ash: #8b8f99;
+  --chalk: #ecedef;
+  --molten: #ff6a1a;
+  --ember: #ffb020;
+  --ingot: #3ddc84;
+  --slag: #ff4d4d;
+  --link: #5cb2ff;
+  /* grounds used by whole sections */
+  --furnace: #110b09; /* impact; the forge's u_steel for inspection, impact, legacy */
+  --fslab: #191210; /* inspection, legacy grounds; panels on furnace */
+  --night: #07080a;
+  /* v4 roles (spec Q8GK0x): new roles only, the palette stays locked */
+  --tint-molten: #ff6a1a24; /* Highlight ground */
+  --tint-ingot: #3ddc8414; /* pass result ground, diff added lines */
+  --code-symbol: #7cb8ff; /* npx, function chips, UNIT */
+  --code-value: #8fd9a8; /* package names, file paths in code */
+  --level-integration: #ffc95c; /* INTEGRATION chip, ids/dates in code */
+  --level-e2e: #c9a0ff; /* E2E chip only */
+  /* lamp glow */
+  --molten-glow: #ff6a1abb;
+
+  /* families */
+  --f-title: "Chakra Petch", system-ui, sans-serif;
+  --f-text: "Victor Mono", system-ui, sans-serif;
+  --f-num: "Martian Mono", system-ui, sans-serif;
+  --f-code: "Courier Prime", system-ui, sans-serif;
+  --f-logo: "Azeret Mono", system-ui, sans-serif;
+
+  /* layout, read from the reference frames */
+  --frame-w: 1440px;
+  --frame-h: 900px;
+  --gutter: 64px; /* frame padding left/right */
+  --content-w: 1312px; /* 1440 - 2 * gutter */
+  --topbar-pad: 24px;
+  --topbar-gap: 32px;
+  --reading-gap: 72px;
+  --actions-gap: 16px;
+}

@@ -1,0 +1,52 @@
+/*
+ * Page shell (index.html only; frame.html does not load this file). See src/page/shell.ts.
+ * Settled: slot (full-bleed, section ground) > .slot__box (1440 wide, scale S), in flow.
+ * Tracks (html[data-tracks]): slot (runway, overlaps the next by one viewport) > .slot__stage (sticky, full viewport,
+ * section ground) > .slot__box (scale s, horizontally centred, at the stage top).
+ * Vars set on <html> by the shell: --page-scale (S), --vh (px).
+ */
+html, body { overflow-x: clip; }
+#page { position: relative; z-index: 1; }
+
+.slot { position: relative; width: 100%; overflow: clip; background: var(--slot-ground, var(--coke)); }
+html[data-tracks] .slot { background: transparent; overflow: visible; }
+.slot__stage { position: sticky; top: 0; width: 100%; height: var(--vh, 100vh); overflow: clip; background: var(--slot-ground, var(--coke)); }
+.slot__box { position: relative; left: 50%; width: 1440px; margin-left: -720px; transform-origin: 50% 0; }
+
+/* full-bleed grounds, the same as each section's own ground (visible beyond 2160 px wide, where the block stops growing) */
+[data-section-root="inspection"], [data-section-root="legacy"] { --slot-ground: var(--fslab); }
+[data-section-root="impact"] { --slot-ground: var(--furnace); }
+
+/* the forge canvas (src/page/forge) carries the ground while it runs: slots and section roots go transparent,
+   panels inside the sections keep their fills */
+html[data-forge] .slot, html[data-forge] .slot__stage { background: transparent; }
+html[data-forge] .slot__box > .sec { background: transparent; }
+.forge-canvas { position: fixed; left: 0; top: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; display: block; }
+
+/* scroll progress (src/page/progress.ts, live page only): a thin molten line across the top, ticks where sections arrive */
+.progress { position: fixed; left: 0; top: 0; z-index: 10; width: 100%; height: 3px; background: #ffffff14; pointer-events: none; }
+.progress__fill { position: absolute; inset: 0; background: var(--molten); box-shadow: 0 0 8px var(--molten-glow); transform-origin: 0 50%; transform: scaleX(0); }
+.progress__tick { position: absolute; top: 0; width: 2px; height: 7px; margin-left: -1px; background: #ffffff40; transition: background-color 200ms ease-out; }
+.progress__tick.is-past { background: var(--molten); }
+
+/*
+ * Narrow page (html[data-narrow], below 1024 px; src/page/mode.ts, web/README.md "Narrow mode"): the sections in flow
+ * at the viewport width and their content height, no scale, no stage. Each section's own narrow rules sit at the end
+ * of its file, under html[data-narrow]. Shared: the gutter, the type scale for headlines, the minimum sizes
+ * (body copy 14 px, meta / labels 12 px), touch targets of 44 px.
+ */
+html[data-narrow] {
+  --gutter-n: clamp(16px, 5vw, 40px);
+  --pad-n: clamp(48px, 12vw, 72px);
+  --h1-n: clamp(34px, 9.2vw, 64px);
+  --h2-n: clamp(28px, 7.4vw, 48px);
+}
+html[data-narrow] .slot__box { left: 0; width: 100%; margin-left: 0; transform: none; }
+html[data-narrow] .slot__box > .sec { width: 100%; height: auto; }
+/* the canvas covers the largest viewport: a mobile toolbar that comes and goes never resizes it (states.ts) */
+html[data-narrow] .forge-canvas { height: 100lvh; }
+/* horizontal scrollers (tab rail, code, the suites table): their own box scrolls, never the page */
+html[data-narrow] [data-scroller] { overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: var(--seam) transparent; }
+/* no orphans on a narrow column: headings balance their lines, copy avoids a lone last word */
+html[data-narrow] #page :is(h1, h2, h3, .stage__counts) { text-wrap: balance; }
+html[data-narrow] #page p { text-wrap: pretty; }

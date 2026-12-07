@@ -1,0 +1,20 @@
+{
+  "_doc": "design: max mismatch ratio vs the Pen PNG (pixelmatch threshold 0.1, includeAA false). frames overrides the default per Pen node. regression: tolerance vs the committed own baseline.",
+  "design": {
+    "pixelmatchThreshold": 0.1,
+    "default": 0.005,
+    "blankGuard": 0.5,
+    "frames": {
+      "aM08f": 0.0095,
+      "qecUi": 0.009
+    },
+    "frameNotes": {
+      "aM08f": "setup: dense mono text (table, 9 code lines, facts); the Pen renders glyph stems heavier and its text offsets by half px. Measured 0.885 %.",
+      "qecUi": "legacy: dense mono text (lead, code, diff, steps); same text floor. Measured 0.816 %."
+    }
+  },
+  "regression": {
+    "pixelmatchThreshold": 0.02,
+    "maxRatio": 0.0002
+  }
+}

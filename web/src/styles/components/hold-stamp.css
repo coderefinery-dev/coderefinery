@@ -1,0 +1,20 @@
+/* HoldStamp (src/components/hold-stamp.ts). The frame is the draw preset's SVG (2 px, inside the box); the box is
+   2 px wider than the Pen tag so the stroke lands where Pen's centred 2 px outline (offset -1) does. */
+.stamp { margin: -1px; width: 302px; flex-shrink: 0; transform: translateY(-1px); }
+.stamp__content { display: flex; flex-direction: column; gap: 16px; padding: 21px 25px 25px; }
+.stamp__hole { display: block; width: 14px; height: 14px; border-radius: 50%; outline: 1px solid var(--molten); outline-offset: -0.5px; }
+.stamp__word { margin: 0; font-family: var(--f-title); font-weight: 600; font-size: 72px; line-height: 68px; letter-spacing: 2px; color: var(--lamp-c); white-space: nowrap; }
+.stamp__rule { display: block; height: 1px; background: var(--seam); }
+.stamp__fields { display: contents; margin: 0; }
+.stamp__field { display: flex; flex-direction: column; gap: 4px; }
+.stamp__field dt { font-family: var(--f-text); font-weight: 400; font-size: 11px; line-height: normal; letter-spacing: 1px; color: var(--ash); white-space: nowrap; }
+.stamp__field dd { margin: 0; font-family: var(--f-code); font-weight: 400; font-size: 15px; line-height: normal; color: var(--chalk); white-space: nowrap; }
+.stamp__note { margin: 0; font-family: var(--f-text); font-weight: 400; font-size: 11px; line-height: normal; color: var(--ash); white-space: nowrap; }
+/* lit: the tag glows (Pen: drop-shadow 12 px molten 19 %); off while its lamp waits */
+.stamp { filter: drop-shadow(0 0 12px #ff6a1a30); transition: filter 200ms ease-out; }
+.stamp:has([data-lamp-wait]:not([data-on])) { filter: none; transition-duration: 80ms; }
+/* narrow page: the tag keeps its design width up to the column, labels at 12 px, the note wraps */
+html[data-narrow] .stamp { width: min(302px, 100%); margin: 0; transform: none; }
+html[data-narrow] .stamp__field dt, html[data-narrow] .stamp__note { font-size: 12px; }
+html[data-narrow] .stamp__field dd { white-space: normal; }
+html[data-narrow] .stamp__note { white-space: normal; line-height: 17px; }

@@ -1,0 +1,33 @@
+/*
+ * Motion presets (src/motion). Every preset reads one custom property, --p (0..1), written by the shared loop on the
+ * live page. Unset (frame.html, ?settled=1, reduced motion, no JS) it is 1: every preset at its end state.
+ */
+@property --lamp-c { syntax: "<color>"; inherits: true; initial-value: #8b8f99; }
+
+/* reveal: items of a [data-reveal] group (marked data-rv by reveal.ts) */
+[data-rv] { opacity: var(--p, 1); translate: 0 calc((1 - var(--p, 1)) * 16px); }
+
+/* beam: the molten 3 px line drawn from the left (ash 1 px when it settles). Inside a reveal item it inherits --p. */
+.beam { display: block; height: 3px; background: var(--beam-c, var(--molten)); transform-origin: 0 50%; scale: var(--p, 1) 1; }
+.beam[data-tone="ash"] { --beam-c: var(--ash); height: 1px; }
+.beam[data-tone="seam"] { --beam-c: var(--seam); height: 1px; }
+.beam[data-tone="ingot"] { --beam-c: var(--ingot); }
+.beam[data-tone="ember"] { --beam-c: var(--ember); }
+.beam[data-tone="slag"] { --beam-c: var(--slag); }
+[data-rv].beam, [data-rv][data-draw] { opacity: 1; translate: none; }
+
+/* draw: a bordered box draws its border (0-60 % of --p), then its ground fades in (40-100 %). Never width/height. */
+[data-draw] { position: relative; isolation: isolate; }
+[data-draw]::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--draw-ground, transparent); opacity: calc((var(--p, 1) - 0.4) / 0.6); pointer-events: none; }
+.draw__svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
+.draw__svg rect { fill: none; stroke: var(--draw-stroke, var(--molten)); stroke-width: calc(var(--draw-width, 2px) * 2); stroke-dasharray: 1 1; stroke-dashoffset: calc(1 - min(1, var(--p, 1) / 0.6)); }
+
+/* lamp: a status pill's square + word. Sections paint with var(--lamp-c) and box-shadow var(--lamp-glow).
+   Lamps inside a reveal item wait (data-lamp-wait) until the item has fully revealed, then switch on (data-on). */
+[data-lamp] { --lamp-tone: var(--ash); --lamp-c: var(--lamp-tone); --lamp-glow: none; transition: --lamp-c 120ms ease-out; }
+[data-lamp="pass"] { --lamp-tone: var(--ingot); }
+[data-lamp="warn"] { --lamp-tone: var(--ember); }
+[data-lamp="fail"] { --lamp-tone: var(--slag); --lamp-glow: 0 0 10px #ff4d4d99; }
+[data-lamp="stop"] { --lamp-tone: var(--molten); --lamp-glow: 0 0 14px #ff6a1aaa; }
+[data-lamp="neutral"] { --lamp-tone: var(--ash); }
+[data-lamp-wait]:not([data-on]) { --lamp-c: #8b8f994d; --lamp-glow: none; transition-duration: 80ms; }

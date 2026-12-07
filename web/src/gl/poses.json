@@ -1,0 +1,35 @@
+{
+  "_doc": "Shader poses from the Pen storyboard 'Shader journey · the forge across the page' (us68S). Each pose = base + overrides. Values are starting points the owner may tune. Shader: designs/shaders/molten-metal.glsl.",
+  "base": {"u_steel":"#000000","u_molten":"#a33900","u_core":"#ffa703","u_speed":0.05,"u_scale":5.56,"u_heat":0.64,"u_grid":72.48,"u_warp":0,"u_shade":0.88,"u_heatX":0.92,"u_heatY":0.95,"u_spread":1,"u_form":1,"u_blockX":0.62,"u_blockY":0.71,"u_blockW":0.366,"u_blockH":0.694,"u_lightAz":45,"u_lightEl":42,"u_lightInt":1.4,"u_lightCol":"#F2F4FF","u_spin":32.4,"u_tilt":-24,"u_autoSpin":0,"u_glow":0.6,"u_glowCol":"#FF6A1A","u_dam":0,"u_damLayers":14,"u_damTwist":1},
+  "poses": {
+    "hero.top":        {"u_form":0},
+    "hero.blobs":      {"u_form":0.48,"u_blockX":0.72,"u_blockY":0.8,"u_blockH":0.48},
+    "section.arrive":  {"u_blockX":0.78,"u_blockY":0.5,"u_blockH":0.6,"u_spin":70,"u_lightAz":140,"u_lightEl":48,"u_lightInt":1.45,"u_glow":1.1,"u_shade":0.5},
+    "section.stagger": {"u_blockX":0.88,"u_blockY":0.72,"u_blockH":0.45,"u_spin":130,"u_lightAz":220,"u_glow":0.8,"u_shade":0.75},
+    "section.read":    {"u_blockX":0.9,"u_blockY":0.96,"u_blockH":0.45,"u_spin":150,"u_lightAz":110,"u_lightEl":50,"u_lightInt":1.35,"u_glow":0.5,"u_shade":1},
+    "inspection.read": {"u_steel":"#110B09","u_blockX":0.93,"u_blockY":0.97,"u_blockH":0.4,"u_spin":90,"u_glow":0.4},
+    "liquid.inspection": {"u_form":0.55,"u_speed":0.03,"u_heat":0.28,"u_spread":0.7,"u_heatX":1.15,"u_heatY":1.15,"u_warp":0,"u_shade":1,"u_glow":0.8,"u_blockX":0.82,"u_blockY":1.0,"u_blockH":0.42},
+    "liquid.answer":   {"u_form":0.54,"u_speed":0.04,"u_heat":0.4,"u_spread":0.9,"u_heatX":1.05,"u_heatY":1.1,"u_shade":1,"u_glow":0.7,"u_blockY":1.0,"u_blockH":0.38},
+    "steps.01":        {"u_form":0.45,"u_blockX":0.88,"u_blockY":0.98,"u_blockH":0.4,"u_spin":150,"u_glow":0.8,"u_dam":0},
+    "steps.02":        {"u_form":0.55,"u_blockX":0.88,"u_blockY":0.98,"u_blockH":0.4,"u_spin":175,"u_glow":0.75,"u_dam":0.5,"u_damLayers":6,"u_damTwist":0.4},
+    "steps.03":        {"u_form":1,"u_blockX":0.88,"u_blockY":0.78,"u_blockH":0.4,"u_spin":200,"u_glow":0.7,"u_dam":0.8,"u_damLayers":12,"u_damTwist":0.8},
+    "steps.04":        {"u_form":1,"u_blockX":0.88,"u_blockY":0.7,"u_blockH":0.45,"u_spin":225,"u_glow":0.8,"u_dam":0.9,"u_damLayers":20,"u_damTwist":1.2},
+    "steps.05":        {"u_form":1,"u_blockW":0.42,"u_blockX":0.86,"u_blockY":0.5,"u_blockH":0.5,"u_spin":250,"u_lightEl":55,"u_lightInt":1.8,"u_glow":1.4,"u_dam":1,"u_damLayers":32,"u_damTwist":1.8},
+    "impact.read":     {"u_steel":"#110B09","u_lightInt":1.1,"u_blockX":0.14,"u_blockY":0.97,"u_blockH":0.4,"u_spin":300,"u_glow":0.4,"u_dam":1,"u_damLayers":32,"u_damTwist":1.8},
+    "release":         {"u_blockX":0.78,"u_blockY":0.55,"u_blockH":0.62,"u_spin":392.4,"u_lightEl":50,"u_glow":0.9,"u_dam":1,"u_damLayers":32,"u_damTwist":1.8}
+  },
+  "shapes": {
+    "_doc": "Block proportions of the sections that show the block (the hero, inspection and answer stay liquid: no shape; u_blockW = the box's width, the shader keeps its height and depth; u_blockH = its size on screen). Applied to the section's poses by web/src/page/forge/poses.ts: u_blockW to arrive and read (steps: every step), u_blockH to the read pose only (the arrive poses keep their size); a step pose with its own u_blockW keeps it (steps.05 peeks past the STOP card). Read poses stay where they are (X / Y), clear of the text.",
+    "steps":      {"u_blockW":0.27},
+    "impact":     {"u_blockW":0.72,"u_blockH":0.28},
+    "setup":      {"u_blockW":0.44,"u_blockH":0.42},
+    "legacy":     {"u_blockW":0.66,"u_blockH":0.36},
+    "release":    {"u_blockW":0.366,"u_blockH":0.62}
+  },
+  "notes": [
+    "steps.02 and steps.04 are interpolated from the storyboard (cards exist for 01, 03, 05 and the Damascus row).",
+    "Sections without their own card (answer, setup, legacy) use section.arrive / section.stagger / section.read, with u_steel #110B09 for legacy and Damascus at the gate values after the steps block.",
+    "Spin accumulates +120 degrees per section boundary on top of the pose spin; it never runs backwards except when the reader scrolls back.",
+    "Revised narrative: the hero never forms the block (lake -> floating blobs, hero.blobs, swayed by web/src/page/forge/life.ts); inspection keeps the lava calm and dim (heat parked off the bottom-right corner) and puts the instability on the metal: drifting blobs that split and join, with a hot / cold cycle on their glow and light (liquid.inspection + life.ts); answer calmer, thicker blobs (liquid.answer); steps 01-02 blobs, 03 forms the block, 05 shines (u_lightInt 1.8). Impact onwards: the block in its section shape (shapes)."
+  ]
+}

@@ -1,0 +1,31 @@
+/* inspection: namespaced under .sec-inspection. Ground fslab (the forge carries it live). */
+.sec-inspection { position: relative; width: 1440px; display: flex; flex-direction: column; gap: 48px; padding: 88px 64px 80px; border-top: 1px solid var(--seam); border-bottom: 1px solid var(--seam); background: var(--fslab); }
+.sec-inspection .insp__head { margin-bottom: -1px; display: flex; align-items: flex-end; justify-content: space-between; width: 100%; }
+.sec-inspection .insp__headline { margin: 0; width: 760px; font-family: var(--f-title); font-weight: 600; font-size: 48px; line-height: 49px; color: var(--chalk); }
+.sec-inspection .insp__lead { margin: 0; font-size: 14px; line-height: 22px; text-align: right; color: var(--ash); }
+.sec-inspection .insp__row { display: flex; width: 1312px; height: 198px; border-top: 1px solid var(--seam); }
+.sec-inspection .insp__cell { display: flex; flex: 0 0 calc(100% / 3); min-width: 0; padding: 28px; border-right: 1px solid var(--seam); }
+.sec-inspection .insp__cell:first-child { padding-left: 0; }
+.sec-inspection .insp__cell:last-child { flex: 1 1 0; border-right: 0; }
+.sec-inspection .insp__row:nth-of-type(1) .insp__cell { padding-top: 27px; }
+.sec-inspection .insp__row:nth-of-type(1) .reading { transform: translateY(0.5px); }
+.sec-inspection .insp__row:nth-of-type(2) .reading { transform: translateY(-0.5px); }
+
+/* narrow page: the head stacks; the six readings in one column (phones) or two (tablets), seam rules between */
+html[data-narrow] .sec-inspection { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding: var(--pad-n) var(--gutter-n); }
+html[data-narrow] .sec-inspection .insp__head { grid-column: 1 / -1; flex-direction: column; align-items: flex-start; gap: 16px; margin-bottom: 32px; }
+html[data-narrow] .sec-inspection .insp__headline { width: auto; max-width: 760px; font-size: var(--h2-n); line-height: 1.08; }
+html[data-narrow] .sec-inspection .insp__lead { text-align: left; font-size: 15px; line-height: 23px; }
+html[data-narrow] .sec-inspection .insp__row { display: contents; }
+html[data-narrow] .sec-inspection .insp__cell,
+html[data-narrow] .sec-inspection .insp__row:nth-of-type(1) .insp__cell { padding: 24px 0 28px; border-right: 0; border-top: 1px solid var(--seam); }
+html[data-narrow] .sec-inspection .insp__row .reading { flex: 1 1 auto; transform: none; }
+html[data-narrow] .sec-inspection .insp__cell { container-type: inline-size; }
+@media (min-width: 600px) {
+  html[data-narrow] .sec-inspection { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* the right column: c2 of the first row, c1 and c3 of the second */
+  html[data-narrow] .sec-inspection .insp__cell,
+  html[data-narrow] .sec-inspection .insp__row:nth-of-type(1) .insp__cell { padding-right: 24px; }
+  html[data-narrow] .sec-inspection .insp__row:nth-of-type(1) .insp__cell:nth-child(2),
+  html[data-narrow] .sec-inspection .insp__row:nth-of-type(2) .insp__cell:nth-child(odd) { padding: 24px 0 28px 24px; border-left: 1px solid var(--seam); }
+}
