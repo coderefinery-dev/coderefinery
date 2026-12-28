@@ -8,8 +8,8 @@ the owner sets up once.
 | what | where |
 |---|---|
 | storage | Cloudflare R2 bucket `coderefinery-releases` (account `d16dfc846cc4d6600745e57b7cebe94c`) |
-| public URL | `https://coderefinery.dev/dl/<key>`, served by the Pages Function `site/functions/dl/[[path]].ts` (R2 binding `RELEASES`, declared in `site/wrangler.toml`) |
-| installer | `https://coderefinery.dev/install.sh` = `site/public/install.sh` |
+| public URL | `https://coderefinery.dev/dl/<key>`, served by the Pages Function `web/functions/dl/[[path]].ts` (R2 binding `RELEASES`, declared in `web/wrangler.toml`) |
+| installer | `https://coderefinery.dev/install.sh` = `web/public/install.sh` |
 | mirror | the GitHub release of the tag (the skill launcher's fallback) |
 
 Bucket layout:
@@ -187,7 +187,7 @@ HTTPS). Say so in the release notes.
 |---|---|---|
 | `ci.yml` | push to main, pull requests, manual | `make ci`, launcher and installer tests (Linux, macOS); signing-key check; value oracle `harness/run.sh oracle` against `harness/values` (macOS); `ratchet`: coderefinery on itself, main publishes bundles to `stores/` and pull requests run `measure --base --affected --gate` against one (above) |
 | `release.yml` | tag `v*` | see below |
-| `site.yml` | push to main touching `site/` or `tests/dl_test.mjs`, called by `release.yml`, manual; pull requests and branches only build | `node --test tests/dl_test.mjs` (the `/dl` guard), `npm ci && npm run build` in `site/`, then on main or a tag `wrangler pages deploy dist --project-name coderefinery --branch main` |
+| `site.yml` | push to main touching `web/` or `tests/dl_test.mjs`, called by `release.yml`, manual; pull requests and branches only build | `node --test tests/dl_test.mjs` (the `/dl` guard), `npm ci && npm run build` in `site/`, then on main or a tag `wrangler pages deploy dist --project-name coderefinery --branch main` |
 
 `release.yml`, job by job:
 

@@ -1,0 +1,101 @@
+[
+ {
+  "node": "oOAl9",
+  "section": "hero",
+  "state": "final",
+  "title": "Hero · nav, the headline, the one action and real refine output",
+  "png": "web/tests/visual/design/oOAl9.png",
+  "width": 1440,
+  "height": 900
+ },
+ {
+  "node": "HaVA0",
+  "section": "why",
+  "state": "final",
+  "title": "Why now · four sourced figures, forge on the left",
+  "png": "web/tests/visual/design/HaVA0.png",
+  "width": 1440,
+  "height": 900
+ },
+ {
+  "node": "riZAD",
+  "section": "habits",
+  "state": "final",
+  "title": "Why agents miss it · three habits behind a green run",
+  "png": "web/tests/visual/design/riZAD.png",
+  "width": 1440,
+  "height": 900
+ },
+ {
+  "node": "tX9eP",
+  "section": "walkthrough",
+  "state": "measure",
+  "title": "Walkthrough 1 · measure: run the suite once and keep everything",
+  "png": "web/tests/visual/design/tX9eP.png",
+  "width": 1440,
+  "height": 900
+ },
+ {
+  "node": "gCiLa",
+  "section": "walkthrough",
+  "state": "assay",
+  "title": "Walkthrough 2 · assay: score the code",
+  "png": "web/tests/visual/design/gCiLa.png",
+  "width": 1440,
+  "height": 900
+ },
+ {
+  "node": "F5hJj",
+  "section": "walkthrough",
+  "state": "refine",
+  "title": "Walkthrough 3 · refine: name the tests that check nothing",
+  "png": "web/tests/visual/design/F5hJj.png",
+  "width": 1440,
+  "height": 900
+ },
+ {
+  "node": "xWPqD",
+  "section": "gate",
+  "state": "final",
+  "title": "The gate · judged against main, the ratchet and the decision line",
+  "png": "web/tests/visual/design/xWPqD.png",
+  "width": 1440,
+  "height": 900
+ },
+ {
+  "node": "Kyuhw",
+  "section": "time",
+  "state": "final",
+  "title": "Review and CI time · two figures and the 389.5 s vs 4.1 s bars",
+  "png": "web/tests/visual/design/Kyuhw.png",
+  "width": 1440,
+  "height": 900
+ },
+ {
+  "node": "unJ5z",
+  "section": "setup",
+  "state": "final",
+  "title": "Set it up · one call per suite, the CI snippet, the main action",
+  "png": "web/tests/visual/design/unJ5z.png",
+  "width": 1440,
+  "height": 900
+ },
+ {
+  "node": "iJBc0",
+  "section": "trust",
+  "state": "final",
+  "title": "How far to trust it · three figures and the limits",
+  "png": "web/tests/visual/design/iJBc0.png",
+  "width": 1440,
+  "height": 900
+ },
+ {
+  "node": "Mv8UZ",
+  "section": "close",
+  "state": "final",
+  "title": "Close · the promise, the action again, the footer",
+  "png": "web/tests/visual/design/Mv8UZ.png",
+  "width": 1440,
+  "height": 900
+ }
+]

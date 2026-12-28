@@ -1,0 +1,24 @@
+/*
+ * Motion presets (src/motion). Every preset reads one custom property, --p (0..1), written by the shared loop on the
+ * live page. Unset (frame.html, ?settled=1, reduced motion, no JS) it is 1: every preset at its end state.
+ */
+@property --lamp-c { syntax: "<color>"; inherits: true; initial-value: #8b8f99; }
+
+/* reveal: items of a [data-reveal] group (marked data-rv by reveal.ts) */
+[data-rv] { opacity: var(--p, 1); translate: 0 calc((1 - var(--p, 1)) * 16px); }
+
+/* lamp: an element whose colour (or fill) switches on. Sections paint with var(--lamp-c) (and box-shadow
+   var(--lamp-glow)). Lamps inside a reveal item wait (data-lamp-wait) until the item has fully revealed, then switch
+   on (data-on). The end state (on, no glow) is the design frame; a glow is a transient animation, so settled frames
+   (animations off) never show it. */
+[data-lamp] { --lamp-tone: var(--ash); --lamp-c: var(--lamp-tone); --lamp-glow: none; transition: --lamp-c 120ms ease-out; }
+[data-lamp="pass"] { --lamp-tone: var(--pass); }
+[data-lamp="fail"] { --lamp-tone: var(--fail); }
+[data-lamp="cta"] { --lamp-tone: var(--molten); }
+[data-lamp-wait]:not([data-on]) { --lamp-c: #8b8f994d; transition-duration: 80ms; }
+/* a FAIL lamp flares when it switches on, then rests at the design's colour */
+[data-lamp="fail"][data-lamp-wait][data-on] { animation: lamp-flare 900ms ease-out; }
+@keyframes lamp-flare {
+  0%, 20% { text-shadow: 0 0 10px #ff5a4ecc; }
+  100% { text-shadow: 0 0 0 transparent; }
+}

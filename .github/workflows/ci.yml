@@ -64,7 +64,7 @@ jobs:
         run: make ci
       - name: Skill launcher tests
         run: tests/launcher_test.sh
-      - name: Installer tests (site/public/install.sh)
+      - name: Installer tests (web/public/install.sh)
         run: tests/install_test.sh
 
   python-footprints:

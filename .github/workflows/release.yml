@@ -180,7 +180,7 @@ jobs:
           home=$RUNNER_TEMP/home-installer
           mkdir -p "$home"
           curl -fsSL "$SITE_URL/install.sh" -o "$RUNNER_TEMP/install.sh"
-          cmp "$RUNNER_TEMP/install.sh" site/public/install.sh || { echo "::error::$SITE_URL/install.sh is not this tag's site/public/install.sh"; exit 1; }
+          cmp "$RUNNER_TEMP/install.sh" web/public/install.sh || { echo "::error::$SITE_URL/install.sh is not this tag's web/public/install.sh"; exit 1; }
           pin=$VERSION
           if [ "$LATEST" = true ]; then pin=; fi   # then latest.json must name this version
           env -i HOME="$home" PATH=/usr/bin:/bin TMPDIR="$RUNNER_TEMP" CODEREFINERY_DOWNLOAD_URL="$SITE_URL/dl" \

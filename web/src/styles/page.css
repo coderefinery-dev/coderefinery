@@ -1,0 +1,60 @@
+/*
+ * Page shell (index.html only; frame.html does not load this file). See src/page/shell.ts.
+ * Settled: slot (full-bleed, section ground) > .slot__box (1440 wide, scale S), in flow.
+ * Tracks (html[data-tracks]): slot (runway, overlaps the next by one viewport) > .slot__stage (sticky, full viewport,
+ * section ground) > .slot__box (scale s, horizontally centred, at the stage top).
+ * Vars set on <html> by the shell: --page-scale (S), --vh (px).
+ */
+html, body { overflow-x: clip; }
+#page { position: relative; z-index: 1; }
+
+.slot { position: relative; width: 100%; overflow: clip; background: var(--slot-ground, var(--coke)); }
+html[data-tracks] .slot { background: transparent; overflow: visible; }
+.slot__stage { position: sticky; top: 0; width: 100%; height: var(--vh, 100vh); overflow: clip; background: var(--slot-ground, var(--coke)); }
+.slot__box { position: relative; left: 50%; width: 1440px; margin-left: -720px; transform-origin: 50% 0; }
+
+/* the forge canvas (src/page/forge) carries the ground while it runs: slots and section roots go transparent,
+   panels inside the sections keep their fills */
+html[data-forge] .slot, html[data-forge] .slot__stage { background: transparent; }
+html[data-forge] .slot__box > .sec { background: transparent; }
+.forge-canvas { position: fixed; left: 0; top: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; display: block; }
+
+/* scroll progress (src/page/progress.ts, live page only): a thin molten line across the top, ticks where sections arrive */
+.progress { position: fixed; left: 0; top: 0; z-index: 10; width: 100%; height: 3px; background: #ffffff14; pointer-events: none; }
+.progress__fill { position: absolute; inset: 0; background: var(--molten); box-shadow: 0 0 8px var(--molten-glow); transform-origin: 0 50%; transform: scaleX(0); }
+.progress__tick { position: absolute; top: 0; width: 2px; height: 7px; margin-left: -1px; background: #ffffff40; transition: background-color 200ms ease-out; }
+.progress__tick.is-past { background: var(--molten); }
+
+/*
+ * Narrow page (html[data-narrow], below 1024 px; src/page/mode.ts, web/README.md "Narrow mode"): the sections in flow
+ * at the viewport width and their content height, no scale, no stage. Each section's own narrow rules sit at the end
+ * of its file, under html[data-narrow]. Shared: the gutter, the type roles at the phone floors (branding
+ * "Typography: roles"; headings and figures grow from the floor to the desktop size), touch targets of 44 px.
+ */
+html[data-narrow] {
+  --gutter-n: clamp(16px, 5vw, 40px);
+  --pad-n: clamp(48px, 12vw, 72px);
+  --t-display: 700 clamp(40px, 9.2vw, 68px)/1.05 var(--f-title);
+  --t-h2: 700 clamp(30px, 7.4vw, 44px)/1.1 var(--f-title);
+  --t-h3: 600 clamp(22px, 5.6vw, 28px)/1.2 var(--f-title);
+  --t-h4: 600 clamp(18px, 4.6vw, 20px)/1.3 var(--f-title);
+  --t-figure-xl: 400 clamp(40px, 10vw, 56px)/1 var(--f-num);
+  --t-figure: 400 clamp(22px, 5.6vw, 28px)/1.1 var(--f-num);
+  --t-bar: 400 12px/1.4 var(--f-num);
+  --t-lead: 400 16px/1.6 var(--f-text);
+  --t-body: 400 15px/1.6 var(--f-text);
+  --t-label: 500 12px/1.4 var(--f-text);
+  --t-code: 400 14px/1.5 var(--f-code);
+  --t-term: 400 14px/21px var(--f-code);
+  --t-note: 400 15px/1.55 var(--f-note);
+  --t-small: 400 12px/1.5 var(--f-note);
+}
+html[data-narrow] .slot__box { left: 0; width: 100%; margin-left: 0; transform: none; }
+html[data-narrow] .slot__box > .sec { width: 100%; height: auto; }
+/* the canvas covers the largest viewport: a mobile toolbar that comes and goes never resizes it (states.ts) */
+html[data-narrow] .forge-canvas { height: 100lvh; }
+/* horizontal scrollers (the terminals): their own box scrolls, never the page */
+html[data-narrow] [data-scroller] { overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: var(--seam) transparent; }
+/* no orphans on a narrow column: headings balance their lines, copy avoids a lone last word */
+html[data-narrow] #page :is(h1, h2, h3) { text-wrap: balance; }
+html[data-narrow] #page p { text-wrap: pretty; }

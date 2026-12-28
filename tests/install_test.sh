@@ -1,5 +1,5 @@
 #!/bin/sh
-# Tests for site/public/install.sh, the `curl -fsSL https://coderefinery.dev/install.sh | sh`
+# Tests for web/public/install.sh, the `curl -fsSL https://coderefinery.dev/install.sh | sh`
 # installer. Every case pipes the installer into sh under `env -i`, with a
 # scratch HOME, TMPDIR and install dir and a PATH of base tools only, against a
 # file:// release laid out like the R2 bucket (latest.json, vX.Y.Z/...), built
@@ -11,7 +11,7 @@ set -eu
 
 cd "$(dirname "$0")/.."
 ROOT=$(pwd)
-INSTALLER=$ROOT/site/public/install.sh
+INSTALLER=$ROOT/web/public/install.sh
 VERSION=v9.8.7
 # The scratch dir is a literal path below the repo root, removed before and after.
 rm -rf .local/scratch/install-test

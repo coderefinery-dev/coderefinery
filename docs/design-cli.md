@@ -795,7 +795,7 @@ mutants run; else once the oldest kept main bundle) and runs `measure --per-test
 the mutants and moves `main/weekly`; a push bundle holds no mutants run to carry from. The planned weekly
 `--fresh --mutants=all` does not fit GitHub's 6 h job limit (14,340 sites × ~35 s on 4 workers ≈ 35 h). The users' shape (a job per suite, a cache instead of R2, `store merge --gate`):
 product-direction §13.
-**Guard**: the public Pages Function `site/functions/dl/[[path]].ts` serves that bucket; an explicit
+**Guard**: the public Pages Function `web/functions/dl/[[path]].ts` serves that bucket; an explicit
 `stores/` check and its `KEY` allowlist (`latest.json`, `vX.Y.Z/<file>`) 404 `stores/…` without a bucket
 read; `tests/dl_test.mjs` checks `GET`/`HEAD /dl/stores/<x>`. Users' CI keeps the plain file/URL contract.
 

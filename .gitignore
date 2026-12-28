@@ -39,3 +39,6 @@ __pycache__/
 /fixtures/monorepo-*/**/.metrics/
 /fixtures/monorepo-*/.m2/
 /fixtures/monorepo-rust/Cargo.lock
+
+# The Pen design file stays local (owner request, 2026-12-28)
+/designs/coderefinery-identity.pen

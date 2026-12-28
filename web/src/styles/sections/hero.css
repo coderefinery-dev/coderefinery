@@ -1,0 +1,9 @@
+/* hero (Pen oOAl9): only this section's placement, under .sec-hero. Ground: coke (transparent while the forge runs). */
+.sec-hero .hero__grid { padding-top: 88px; }
+.sec-hero .hero__h1 { display: flex; flex-direction: column; }
+.sec-hero .hero__line { display: block; width: 760px; }
+.sec-hero .hero__line--molten { color: var(--molten); }
+
+/* narrow page: one column, the terminal under the copy */
+html[data-narrow] .sec-hero .hero__grid { padding-top: 40px; }
+html[data-narrow] .sec-hero .hero__line { width: auto; }

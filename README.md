@@ -1013,13 +1013,13 @@ docs/               design-cli (the CLI and the store), design-monorepo (project
                     gates), ARCHITECTURE, DEVIATIONS (oracle deviations), PARSERS, PARSER-BUGS,
                     design-tests, design-footprints, design-react, benchmarks,
                     product-direction; spec-* (upstream reference)
-site/               coderefinery.dev (Vite, Cloudflare Pages): public/install.sh, functions/dl (R2 downloads)
-tests/              launcher_test.sh (the skill's launcher), install_test.sh (site/public/install.sh),
+web/                coderefinery.dev (Vite, Cloudflare Pages): public/install.sh, functions/dl (R2 downloads)
+tests/              launcher_test.sh (the skill's launcher), install_test.sh (web/public/install.sh),
                     dl_test.mjs (functions/dl never serves stores/)
 tools/release/      signs SHA256SUMS, writes latest.json, generates the signing key
 .github/workflows/  ci.yml (tests, signing key, Python footprints matrix, value oracle, ratchet:
                     coderefinery's gates on itself with store bundles in R2, via .github/stores.sh),
-                    release.yml (tag vX.Y.Z → R2 + GitHub release), site.yml (site/ → Cloudflare Pages)
+                    release.yml (tag vX.Y.Z → R2 + GitHub release), site.yml (web/ → Cloudflare Pages)
 .coderefinery/      config.json: the paths the ratchet job judges (the root Go module)
 upstream/           gitignored: upstream checkouts made by harness/fetch-upstream.sh
 ```
@@ -1034,7 +1034,7 @@ when Go doesn't come from asdf, before running anything.
 ```bash
 make ci                    # gofmt, go vet, go mod verify, go test ./..., build
 tests/launcher_test.sh     # the skill launcher's resolution order, download and checksum paths
-tests/install_test.sh      # site/public/install.sh against a file:// release
+tests/install_test.sh      # web/public/install.sh against a file:// release
 
 fixtures/setup.sh          # once: fixture venv (pytest, coverage), node_modules
 fixtures/setup-tests.sh    # once: the test fixtures' dependencies (end-to-end tests skip without them)

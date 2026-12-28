@@ -1,0 +1,48 @@
+:root {
+  /* palette (docs/branding.md, locked) */
+  --coke: #0b0c0e;
+  --slab: #131417;
+  --seam: #26282e;
+  --ash: #8b8f99;
+  --chalk: #ecedef;
+  --molten: #ff6a1a;
+  --ember: #ffb020;
+  --ingot: #3ddc84;
+  --slag: #ff4d4d;
+  --link: #5cb2ff;
+  /* v5 roles (tests/visual/design/README.md "Components"): the values the v5 frames use, the palette stays as it is */
+  --hair: #24262b; /* hairlines: nav / footer rules, figure rules, idle rail steps, terminal and command box outlines */
+  --term: #0e0f12; /* terminal and quiet command box fill */
+  --fail: #ff5a4e; /* survivors, FAIL rows, hot figures */
+  --fail-glow: #ff5a4e55; /* the hot figures' glow */
+  --pass: #7ee0a1; /* PASS rows, fix lines, the install command */
+  --bar: #3a3d45; /* the full CI run bar */
+  /* lamp glow */
+  --molten-glow: #ff6a1abb;
+
+  /* families (docs/branding.md, DL-034): Bitter headings, Geist Mono text / labels / code, Geist support content,
+     Martian Mono figures; Azeret Mono is the logo's only */
+  --f-title: "Bitter", Georgia, serif;
+  --f-text: "Geist Mono", ui-monospace, monospace;
+  --f-code: var(--f-text);
+  --f-note: "Geist", system-ui, sans-serif;
+  --f-num: "Martian Mono", ui-monospace, monospace;
+  --f-logo: "Azeret Mono", ui-monospace, monospace;
+
+  /* type roles (branding "Typography: roles"; v5 README "Type roles"). Line heights in whole px: Pen rounds each line
+     box (16 x 1.6 = 25.6 -> 26). Narrow pages (page.css) swap in the phone floors. */
+  --t-display: 700 68px/71px var(--f-title);
+  --t-h2: 700 44px/48px var(--f-title);
+  --t-h3: 600 28px/34px var(--f-title);
+  --t-h4: 600 20px/26px var(--f-title);
+  --t-figure-xl: 400 56px/56px var(--f-num);
+  --t-figure: 400 28px/31px var(--f-num);
+  --t-bar: 400 12px/14px var(--f-num);
+  --t-lead: 400 18px/29px var(--f-text);
+  --t-body: 400 16px/26px var(--f-text);
+  --t-label: 500 13px/18px var(--f-text);
+  --t-code: 400 16px/24px var(--f-code);
+  --t-term: 400 14px/21px var(--f-code);
+  --t-note: 400 16px/25px var(--f-note);
+  --t-small: 400 13px/20px var(--f-note);
+}

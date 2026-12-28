@@ -1,0 +1,13 @@
+/* why (Pen HaVA0): the free column (440) on the left, the text column on the right */
+.sec-why .why__free { flex: 0 0 440px; }
+.sec-why .why__lead { width: 720px; }
+.sec-why .why__figs { display: flex; flex-direction: column; gap: 32px; padding-top: 8px; }
+.sec-why .why__quote { display: flex; width: 720px; }
+.sec-why .why__quote-link { display: inline-block; }
+.sec-why .why__quote-link:hover { color: var(--chalk); }
+
+/* narrow page: the text column only (the liquid rests behind the page) */
+html[data-narrow] .sec-why .why__free { display: none; }
+html[data-narrow] .sec-why :is(.why__lead, .why__quote) { width: auto; }
+html[data-narrow] .sec-why .why__figs { gap: 32px; padding-top: 0; }
+html[data-narrow] .sec-why .why__quote-link { display: inline-flex; align-items: center; min-height: 44px; }

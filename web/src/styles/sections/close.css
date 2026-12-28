@@ -1,0 +1,6 @@
+/* close (Pen Mv8UZ): the text column centred vertically above the footer */
+.sec-close .close__grid { align-items: center; }
+html[data-narrow] .sec-close .close__grid { align-items: stretch; }
+/* centred, the column's top lands on a half px (285.5) that Pen keeps and Blink rounds down: put it back */
+.sec-close .close__grid > .col-text { transform: translateY(-0.5px); }
+html[data-narrow] .sec-close .close__grid > .col-text { transform: none; }
