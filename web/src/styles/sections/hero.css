@@ -1,60 +1,9 @@
-/* hero: only this section's rules, namespaced under .sec-hero. Ground: coke (transparent on the live page while the forge canvas runs, see page.css). */
-.sec-hero { position: relative; width: 1440px; background: var(--coke); }
-
-/* issuer bar: 68 px, seam hairline under it */
-.sec-hero .hero__bar { display: flex; align-items: center; justify-content: space-between; height: 68.5px; margin-bottom: -0.5px; padding: 20px 64px; border-bottom: 1px solid var(--seam); }
-.sec-hero .logo { letter-spacing: -1.2px; }
-.sec-hero .hero__doctype { position: relative; top: 0.5px; margin: 0; font-size: 12px; letter-spacing: 1.5px; line-height: normal; color: var(--ash); white-space: nowrap; }
-.sec-hero .hero__nav { display: flex; gap: 32px; }
-.sec-hero .hero__link { font-size: 14px; line-height: normal; color: var(--ash); }
-.sec-hero .hero__link:hover { color: var(--chalk); }
-.sec-hero .hero__link[aria-disabled="true"] { cursor: default; }
-
-/* spec strip: 74 px, four equal cells, 64 px gutters */
-.sec-hero .spec { height: 74.5px; margin-bottom: -0.5px; padding: 0 64px; border-bottom: 1px solid var(--seam); }
-.sec-hero .spec__cell { height: 73.5px; }
-.sec-hero .spec__cell[data-rv] { translate: 0 calc((1 - var(--p, 1)) * 8px); }
-
-/* hero: copy 800 px + stamp 380 px bottom-aligned with the sub, 112 px top padding (bar excluded: 88 + strip) */
-.sec-hero .hero__main { display: flex; gap: 80px; height: 636px; padding: 88px 64px 80px; }
-.sec-hero .hero__copy { display: flex; flex-direction: column; flex: 1 1 0; gap: 28px; min-width: 0; }
-.sec-hero .hero__headline { margin: 0; font-family: var(--f-title); font-weight: 600; font-size: 72px; letter-spacing: -1px; line-height: 72px; color: var(--chalk); }
-.sec-hero .hero__line { position: relative; top: 1px; display: block; white-space: nowrap; }
+/* hero (Pen oOAl9): only this section's placement, under .sec-hero. Ground: coke (transparent while the forge runs). */
+.sec-hero .hero__grid { padding-top: 88px; }
+.sec-hero .hero__h1 { display: flex; flex-direction: column; }
+.sec-hero .hero__line { display: block; width: 760px; }
 .sec-hero .hero__line--molten { color: var(--molten); }
-.sec-hero .hero__beam { flex-shrink: 0; }
-.sec-hero .hero__lead { display: flex; flex-direction: column; gap: 28px; width: 620px; }
-.sec-hero .hero__sub { display: flex; flex-direction: column; gap: 8px; }
-.sec-hero .hero__subline { margin: 0; font-size: 18px; line-height: 27px; color: var(--ash); }
-.sec-hero .hero__highlight { font-size: 18px; line-height: 27px; }
-.sec-hero .hero__context { margin: 0; font-size: 14px; line-height: 21px; color: var(--ash); }
-.sec-hero .hero__tag { display: flex; flex-direction: column; justify-content: flex-end; flex-shrink: 0; width: 380px; }
 
-/* live page: the ground that fades in after the border (coke over the forge) keeps the note readable; settled frames have no forge and keep the plain section ground */
-html[data-forge] .sec-hero .cmd--stamp { --draw-ground: rgba(11, 12, 14, 0.85); }
-
-/* narrow page (src/page/mode.ts): bar (logo + nav, the doc type under them), the strip as a 2 x 2 grid, the copy
-   then the install stamp, full width */
-html[data-narrow] .sec-hero .hero__bar { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "logo nav" "doc doc"; align-items: center; row-gap: 4px; height: auto; margin-bottom: 0; padding: 8px var(--gutter-n) 14px; }
-html[data-narrow] .sec-hero .logo { grid-area: logo; justify-self: start; min-height: 44px; }
-html[data-narrow] .sec-hero .hero__doctype { grid-area: doc; top: 0; white-space: normal; line-height: 18px; letter-spacing: 0.5px; }
-html[data-narrow] .sec-hero .hero__nav { grid-area: nav; gap: 4px; margin-right: -12px; }
-html[data-narrow] .sec-hero .hero__link { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 12px; font-size: 15px; }
-html[data-narrow] .sec-hero .spec { display: grid; grid-template-columns: 1fr 1fr; height: auto; margin-bottom: 0; padding: 0 var(--gutter-n); }
-html[data-narrow] .sec-hero .spec__cell { height: auto; padding: 14px 16px 14px 0; border-right: 0; }
-html[data-narrow] .sec-hero .spec__cell:nth-child(even) { padding: 14px 0 14px 16px; border-left: 1px solid var(--seam); }
-html[data-narrow] .sec-hero .spec__cell:nth-child(-n + 2) { border-bottom: 1px solid var(--seam); }
-html[data-narrow] .sec-hero .hero__main { flex-direction: column; gap: 40px; height: auto; padding: 40px var(--gutter-n) var(--pad-n); }
-html[data-narrow] .sec-hero .hero__copy { flex: none; gap: 24px; }
-html[data-narrow] .sec-hero .hero__headline { font-size: var(--h1-n); line-height: 1.04; letter-spacing: -0.5px; }
-/* the two designed lines run as one sentence (the column decides where it breaks); the molten line stays its own */
-html[data-narrow] .sec-hero .hero__line { top: 0; display: inline; white-space: normal; }
-html[data-narrow] .sec-hero .hero__line--molten { display: block; }
-html[data-narrow] .sec-hero .hero__beam { max-width: 60%; }
-html[data-narrow] .sec-hero .hero__lead { gap: 24px; width: auto; max-width: 620px; }
-html[data-narrow] .sec-hero .hero__subline, html[data-narrow] .sec-hero .hero__highlight { font-size: 17px; line-height: 26px; }
-html[data-narrow] .sec-hero .hero__tag { width: 100%; max-width: 520px; }
-/* tablet: the bar on one line again */
-@media (min-width: 720px) {
-  html[data-narrow] .sec-hero .hero__bar { grid-template-columns: auto 1fr auto; grid-template-areas: "logo doc nav"; column-gap: 24px; padding-top: 12px; padding-bottom: 12px; }
-  html[data-narrow] .sec-hero .hero__doctype { justify-self: center; text-align: center; }
-}
+/* narrow page: one column, the terminal under the copy */
+html[data-narrow] .sec-hero .hero__grid { padding-top: 40px; }
+html[data-narrow] .sec-hero .hero__line { width: auto; }

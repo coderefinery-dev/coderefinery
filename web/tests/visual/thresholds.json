@@ -9,8 +9,8 @@
       "qecUi": 0.009
     },
     "frameNotes": {
-      "aM08f": "setup: dense mono text (table, 9 code lines, facts); the Pen renders glyph stems heavier and its text offsets by half px. Measured 0.885 %.",
-      "qecUi": "legacy: dense mono text (lead, code, diff, steps); same text floor. Measured 0.816 %."
+      "aM08f": "setup: dense mono text (table, 9 code lines, facts); the Pen renders glyph stems heavier and its text offsets by half px. Measured 0.885 % (type v4); 0.445 % with type v5 (DL-034).",
+      "qecUi": "legacy: dense mono text (lead, code, diff, steps); same text floor. Measured 0.816 % (type v4); 0.460 % with type v5 (DL-034)."
     }
   },
   "regression": {

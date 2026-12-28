@@ -18,7 +18,7 @@ import { speedCounter } from "./speed-counter";
  *     enter phase, P MAIN_FROM -> 0.2 (30 ms of P apart);
  *   - the others stagger across the content phase, P 0.2 -> 0.7: each takes ITEM_SHARE of it, the starts spread
  *     evenly, so the last one lands exactly at 0.7. `data-span="a,b"` on a group squeezes its items into that part
- *     of the content phase (0..1), leaving the rest to the section's own scrub (steps: its first body). The page glides across that phase, so they come in during the
+ *     of the content phase (0..1), leaving the rest to the section's own scrub (the walkthrough: its first beat). The page glides across that phase, so they come in during the
  *     glide, driven by the scroll position (smoothed by the shared follower), and unwind when the reader goes back.
  * - "clock": plays once on the clock when its section is on screen (the hero's load entrance): item i starts at
  *   data-delay + i x data-stagger ms (defaults 0 / 60) and takes data-duration ms (400), ease-out.
@@ -29,9 +29,9 @@ import { speedCounter } from "./speed-counter";
  *   an item stays in once revealed. Anything in view at load is in at once; an item the page cannot scroll far enough
  *   for finishes at the page end. "clock" groups play when their section is on screen.
  *
- * Inside an item: `[data-lamp]` waits and switches on when the item completes (lamp.ts); `[data-count]` runs the
- * speed counter once when the item reaches 60 %; a `.beam` / `[data-draw]` item draws instead of fading.
- * Nested elements inherit the item's --p (a beam inside a row draws with the row).
+ * Inside an item: `[data-lamp]` waits and switches on when the item completes (lamp.ts; not `[data-lamp-own]`, which
+ * its section switches); `[data-count]` runs the speed counter once when the item reaches 60 %.
+ * Nested elements inherit the item's --p.
  * Settled / reduced motion: nothing runs, --p is unset (= 1), lamps on.
  */
 type Mode = "track" | "clock";
@@ -90,7 +90,7 @@ function scan(root: ParentNode) {
     const items = itemsOf(el).map((it, rank): Item => {
       it.dataset.rv = "";
       const mine = (sel: string) => [...(it.matches(sel) ? [it] : []), ...it.querySelectorAll<HTMLElement>(sel)].filter((x) => x.closest("[data-rv]") === it);
-      const lamps = mine("[data-lamp]");
+      const lamps = mine("[data-lamp]:not([data-lamp-own])");
       for (const l of lamps) l.dataset.lampWait = "";
       return { el: it, i: rank, main: it.hasAttribute("data-main"), a: 0, b: 1, v: 0, written: -1, lamps, lampsOn: null, counts: mine("[data-count]"), counted: false, top: 0, sa: 0, sb: 1, peak: 0 };
     });

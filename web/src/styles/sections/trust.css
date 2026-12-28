@@ -1,0 +1,12 @@
+/* trust (Pen iJBc0): one column of rows; the figure row spans both columns */
+.sec-trust .trust__grid { flex-direction: column; gap: 28px; }
+.sec-trust :is(.trust__title, .trust__limits) { width: 760px; }
+.sec-trust .trust__figs { padding-top: 8px; }
+.sec-trust .trust__radar { display: flex; }
+.sec-trust .trust__radar-link { display: inline-block; white-space: nowrap; }
+.sec-trust .trust__radar-link:hover { color: var(--chalk); }
+
+html[data-narrow] .sec-trust .trust__grid { gap: 24px; }
+html[data-narrow] .sec-trust :is(.trust__title, .trust__limits) { width: auto; }
+html[data-narrow] .sec-trust .trust__figs { padding-top: 0; }
+html[data-narrow] .sec-trust .trust__radar-link { display: inline-flex; align-items: center; min-height: 44px; white-space: normal; }

@@ -8,11 +8,12 @@ import { baselineDir, compare, launch, outDir, pct, readPng, thresholds, withMod
 /**
  * The narrow page (src/page/mode.ts, below 1024 px; web/README.md "Narrow mode"), live (`?forge=0`, the forge has its
  * own describe below) and settled (`?settled=1`), on phone and tablet viewports emulated as touch devices:
- * no sideways scroll, the eight sections in flow, readable type, 44 px touch targets, nothing wider than the viewport
- * outside the designated scrollers, no stage / glide / snap, the reveal by view, the progress bar, steps and impact
- * without their hold, the forge's light mode, rebuild across the breakpoint, and regression baselines at 390.
+ * no sideways scroll, the nine sections in flow, readable type, 44 px touch targets, nothing wider than the viewport
+ * outside the designated scrollers (the terminals), no stage / glide / snap, the reveal by view, the progress bar,
+ * the walkthrough's three beats stacked with the rail as an index, the time bars driven by view, the forge's light
+ * mode, rebuild across the breakpoint, and regression baselines at 390.
  */
-const KEYS = ["hero", "inspection", "answer", "steps", "impact", "setup", "legacy", "release"];
+const KEYS = ["hero", "why", "habits", "walkthrough", "gate", "time", "setup", "trust", "close"];
 const VIEWPORTS: [number, number][] = [
   [360, 740],
   [390, 844],
@@ -23,28 +24,9 @@ const MODES = [
   ["live", "/?forge=0"],
   ["settled", "/?settled=1"],
 ] as const;
-/** body copy: at least 14 px (every other text: at least 12 px) */
-const BODY_COPY = [
-  ".hero__subline",
-  ".hero__context",
-  ".cmd__note",
-  ".insp__lead",
-  ".reading__label",
-  ".ans__lead",
-  ".ans__example-lead",
-  ".ans__text",
-  ".steps__lead",
-  ".steps__quote",
-  ".finding__text",
-  ".finding__gap-text",
-  ".imp-lede",
-  ".setup__lead",
-  ".level-col__text",
-  ".code__fact-text",
-  ".legacy__lead",
-  ".legacy__label",
-  ".legacy__step-text",
-];
+/** reading copy (lead, body, note, code roles): at least 14 px; every other text (label, small: sources, captions,
+ * quotes, meta) at least 12 px (docs/branding.md "Typography: roles", phone floors) */
+const BODY_COPY = [".t-lead", ".t-body", ".t-note", ".t-code", ".fig__desc", ".term__line", ".cmd__text"];
 const MOBILE_SHOTS = resolve(baselineDir, "mobile");
 const update = process.env.UPDATE_BASELINES === "1";
 
@@ -104,7 +86,7 @@ describe("narrow page: layout", () => {
 
   for (const [w, h] of VIEWPORTS) {
     for (const [mode, path] of MODES) {
-      test(`${w}×${h} ${mode}: the eight sections in flow at the viewport width, content height, no stage, glide or snap`, async () => {
+      test(`${w}×${h} ${mode}: the nine sections in flow at the viewport width, content height, no stage, glide or snap`, async () => {
         const { page, errors } = await open(browser, w, h, path);
         const m = await page.evaluate(() => {
           const slots = [...document.querySelectorAll<HTMLElement>("[data-section-root]")].map((slot) => {
@@ -132,8 +114,8 @@ describe("narrow page: layout", () => {
           expect(s.secHeight).toBeCloseTo(s.height, 0);
           y = s.top + s.height;
         }
-        // smoke: the heights are the content's (the steps stack runs far longer than its 805 design px)
-        expect(m.slots.find((s) => s.key === "steps")!.height).toBeGreaterThan(2000);
+        // smoke: the heights are the content's (the walkthrough's three stacked beats run far longer than one stage)
+        expect(m.slots.find((s) => s.key === "walkthrough")!.height).toBeGreaterThan(1800);
         // no glide ever starts: scroll with touch swipes (CDP touch scroll gestures), then the wheel
         const cdp = await page.context().newCDPSession(page);
         for (let i = 0; i < 3; i++) await cdp.send("Input.synthesizeScrollGesture", { x: Math.round(w / 2), y: Math.round(h * 0.75), yDistance: -Math.round(h * 0.6), gestureSourceType: "touch", speed: 2400 });
@@ -189,10 +171,11 @@ describe("narrow page: layout", () => {
         expect(m.wide).toEqual([]);
         // the scrollers scroll inside their own box
         for (const s of m.scrollers) expect(s.ox).toBe("auto");
-        // smoke: the walk saw the page (hundreds of text elements, the tab rail, two copy buttons, the source links)
-        expect(m.texts).toBeGreaterThan(200);
-        expect(m.targets.length).toBeGreaterThanOrEqual(2 + 6 + 5 + 2);
-        expect(m.scrollers.length).toBeGreaterThanOrEqual(4);
+        // smoke: the walk saw the page (the text elements; nav + footer links, three buttons, two install commands,
+        // twelve source links, the rail's three steps; six terminals)
+        expect(m.texts).toBeGreaterThan(120);
+        expect(m.targets.length).toBeGreaterThanOrEqual(4 + 3 + 2 + 12 + 3);
+        expect(m.scrollers.length).toBe(6);
         expect(errors).toEqual([]);
         await page.context().close();
       });
@@ -221,6 +204,8 @@ describe("narrow page: layout", () => {
       expect(start.bar).toMatchObject({ top: 0, width: w, ticks: KEYS.length - 1 });
       expect(start.bar!.fill).toBeLessThan(0.01);
       await scrollThrough(page);
+      // the hero's CTA lamp lands after its terminal has typed (~2 s after load): a short page can be through by then
+      await expect.poll(async () => (await state()).lampsOff, { timeout: 5000 }).toBe(0);
       const end = await state();
       expect(end).toMatchObject({ out: 0, last: 1, lampsOff: 0 });
       expect(end.bar!.fill).toBeCloseTo(1, 2);
@@ -247,7 +232,7 @@ describe("narrow page: layout", () => {
   });
 });
 
-describe("narrow page: steps and impact without the hold", () => {
+describe("narrow page: the walkthrough and the time bars without a hold", () => {
   let browser: Browser;
   beforeAll(async () => {
     browser = await launch();
@@ -256,74 +241,75 @@ describe("narrow page: steps and impact without the hold", () => {
     await browser?.close();
   });
 
-  test("steps: a rail (horizontal scroller) indexes five stacked steps; a tap scrolls to the step, the step in view drives the rail", async () => {
+  test("walkthrough: the rail indexes three stacked beats; a tap scrolls to the beat, the beat in view drives the rail", async () => {
     const { page, errors } = await open(browser, 390, 844, "/?forge=0");
     const m = await page.evaluate(() => {
-      const sec = document.querySelector<HTMLElement>(".sec-steps")!;
-      const rail = sec.querySelector<HTMLElement>(".steps__rail")!;
+      const sec = document.querySelector<HTMLElement>(".sec-walkthrough")!;
+      const rail = sec.querySelector<HTMLElement>(".rail")!;
       return {
         mode: sec.dataset.mode,
-        stacks: [...sec.querySelectorAll<HTMLElement>(".steps__stack")].map((s) => s.dataset.stack),
-        marks: [...sec.querySelectorAll(".steps__mark-title")].map((t) => t.textContent),
-        tabs: rail.querySelectorAll(".tabs__tab").length,
-        scrolls: rail.scrollWidth > rail.clientWidth && getComputedStyle(rail).overflowX === "auto",
+        stacks: [...sec.querySelectorAll<HTMLElement>(".wt__stack")].map((s) => s.dataset.stack),
+        marks: [...sec.querySelectorAll(".wt__mark")].map((t) => t.textContent),
+        titles: [...sec.querySelectorAll(".wt__stack h3")].map((t) => t.textContent),
+        outputs: sec.querySelectorAll(".wt__stack .term").length,
+        steps: rail.querySelectorAll(".rail__step").length,
+        fits: rail.scrollWidth <= rail.clientWidth,
       };
     });
-    expect(m).toEqual({ mode: "narrow", stacks: ["1", "2", "3", "4", "5"], marks: ["The change.", "What each test touches.", "The code.", "The tests.", "The gate."], tabs: 5, scrolls: true });
-    const active = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".steps__rail .tabs__tab")].map((b) => b.dataset.state).join(" "));
-    // tap tab 04: the page scrolls to step 04, which becomes the active one
-    await page.locator(".steps__rail").evaluate((el) => (el.scrollLeft = el.scrollWidth));
-    await page.locator(".steps__rail .tabs__tab[data-k='4']").tap();
+    expect(m).toEqual({
+      mode: "narrow",
+      stacks: ["1", "2", "3"],
+      marks: ["1 · measure", "2 · assay", "3 · refine"],
+      titles: ["Run the suite once and keep everything.", "Score the code.", "Name the tests that check nothing."],
+      outputs: 3,
+      steps: 3,
+      fits: true,
+    });
+    const active = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".sec-walkthrough .rail__step")].map((b) => b.dataset.state).join(" "));
+    // tap step 3: the page scrolls to beat 3, which becomes the active one
+    await page.locator(".sec-walkthrough .rail__step[data-k='3']").tap();
     await expect
-      .poll(() => page.evaluate(() => Math.round(document.querySelector<HTMLElement>("[data-stack='4']")!.getBoundingClientRect().top)), { timeout: 5000 })
-      .toBeLessThanOrEqual(10);
-    await expect.poll(active, { timeout: 3000 }).toBe("done done done active upcoming");
-    expect(await page.evaluate(() => document.querySelector<HTMLElement>(".sec-steps")!.dataset.active)).toBe("4");
-    // back up to step 02 by scrolling: the rail follows
-    await page.evaluate(() => window.scrollTo({ top: document.querySelector<HTMLElement>("[data-stack='2']")!.getBoundingClientRect().top + scrollY - 40, behavior: "instant" }));
-    await expect.poll(active, { timeout: 3000 }).toBe("done active upcoming upcoming upcoming");
+      .poll(() => page.evaluate(() => Math.round(document.querySelector<HTMLElement>("[data-stack='3']")!.getBoundingClientRect().top)), { timeout: 5000 })
+      .toBeLessThanOrEqual(20);
+    await expect.poll(active, { timeout: 3000 }).toBe("idle idle active");
+    expect(await page.evaluate(() => document.querySelector<HTMLElement>(".sec-walkthrough")!.dataset.active)).toBe("3");
+    // the tap's smooth scroll has settled (under load it can still be landing; it would carry the page back to 3)
+    await expect
+      .poll(() => page.evaluate(() => new Promise<boolean>((res) => { const y = scrollY; requestAnimationFrame(() => requestAnimationFrame(() => res(scrollY === y))); })), { timeout: 3000 })
+      .toBe(true);
+    // back up to beat 1 by scrolling: the rail follows
+    await page.evaluate(() => window.scrollTo({ top: document.querySelector<HTMLElement>("[data-stack='1']")!.getBoundingClientRect().top + scrollY - 40, behavior: "instant" }));
+    await expect.poll(active, { timeout: 3000 }).toBe("active idle idle");
     expect(errors).toEqual([]);
     await page.context().close();
   });
 
-  test("impact: the figure's own way through the viewport runs k1 -> k2 -> final (StageList row 1 -> 2 -> 3), reversibly", async () => {
+  test("time: the bars' own way through the viewport shrinks this change's bar from 389.5 s to 4.1 s, reversibly", async () => {
     const { page, errors } = await open(browser, 390, 844, "/?forge=0");
     const at = async (t: number) => {
-      // t: where the figure is (0 = its top at 90 % of the viewport, 1 = its middle at 30 %; impact.ts VIEW_FROM / VIEW_TO)
+      // t: where the bars are (0 = their top at 85 % of the viewport, 1 = at 45 %; time.ts VIEW_FROM / VIEW_TO)
       await page.evaluate((tt) => {
-        const fig = document.querySelector<HTMLElement>(".imp-fig")!;
-        const r = fig.getBoundingClientRect();
-        const top = r.top + scrollY;
-        const from = top - 0.9 * innerHeight;
-        const to = top + r.height / 2 - 0.3 * innerHeight;
-        window.scrollTo({ top: Math.round(from + (to - from) * tt), behavior: "instant" });
+        const top = document.querySelector<HTMLElement>(".time__bars")!.getBoundingClientRect().top + scrollY;
+        window.scrollTo({ top: Math.round(top - 0.85 * innerHeight + tt * 0.4 * innerHeight), behavior: "instant" });
       }, t);
       await frames(page);
-      return page.evaluate(() => {
-        const stage = document.querySelector<HTMLElement>(".imp-stage")!;
-        return {
-          active: document.querySelector<HTMLElement>(".stage[data-active]")?.dataset.stage,
-          chip: stage.dataset.chip,
-          fin: stage.dataset.fin,
-          shown: [...document.querySelectorAll<HTMLElement>(".imp-cell")].filter((c) => c.style.opacity !== "0").length,
-          caption: document.querySelector(".imp-caption")!.textContent,
-        };
-      });
+      return page.evaluate(() => ({
+        shrink: Number(document.querySelector<HTMLElement>(".sec-time")!.dataset.shrink),
+        width: Math.round(document.querySelector<HTMLElement>(".time__bar--change")!.getBoundingClientRect().width),
+        full: Math.round(document.querySelector<HTMLElement>(".time__bar--full")!.getBoundingClientRect().width),
+        label: document.querySelectorAll(".time__bar-label")[1]!.textContent,
+      }));
     };
-    expect(await at(-0.1)).toMatchObject({ active: "1", chip: "0", fin: "0", shown: 0 });
-    expect(await at(0.2)).toMatchObject({ active: "1", chip: "0" });
-    expect((await at(0.2)).shown).toBeGreaterThan(300);
-    expect(await at(0.4)).toMatchObject({ active: "2", chip: "1", fin: "0", shown: 494, caption: "matching footprints…" });
-    expect(await at(1)).toMatchObject({ active: "3", chip: "1", fin: "1", shown: 494, caption: "3 ran · 491 carried from main" });
+    const start = await at(-0.2);
+    expect(start).toMatchObject({ shrink: 0, label: "this change · 389.5 s" });
+    // the full bar spans the column; this change starts as wide as it can be
+    expect(start.width).toBe(Math.min(560, start.full));
+    const mid = await at(0.5);
+    expect(mid.shrink).toBeGreaterThan(0.2);
+    expect(mid.shrink).toBeLessThan(0.8);
+    expect(await at(1.2)).toMatchObject({ shrink: 1, width: 6, label: "this change · 4.1 s" });
     // back up: it unwinds
-    expect(await at(-0.1)).toMatchObject({ active: "1", fin: "0", shown: 0 });
-    // the figure is the design's stage window scaled to the column
-    const fig = await page.evaluate(() => {
-      const f = document.querySelector<HTMLElement>(".imp-fig")!.getBoundingClientRect();
-      return { w: Math.round(f.width), ratio: f.width / f.height, k: Number(document.querySelector<HTMLElement>(".imp-fig__world")!.style.getPropertyValue("--fig-k")) };
-    });
-    expect(fig.ratio).toBeCloseTo(572 / 470, 2);
-    expect(fig.k).toBeCloseTo(fig.w / 572, 2);
+    expect(await at(-0.2)).toMatchObject({ shrink: 0, label: "this change · 389.5 s" });
     expect(errors).toEqual([]);
     await page.context().close();
   });
@@ -336,20 +322,20 @@ describe("narrow page: steps and impact without the hold", () => {
         tracks: "tracks" in document.documentElement.dataset,
         stages: document.querySelectorAll(".slot__stage").length,
         sections: document.querySelectorAll("#page .sec").length,
-        stepsMode: document.querySelector<HTMLElement>(".sec-steps")!.dataset.mode,
+        walkMode: document.querySelector<HTMLElement>(".sec-walkthrough")!.dataset.mode,
       }));
-    expect(await mode()).toEqual({ narrow: false, tracks: true, stages: 8, sections: 8, stepsMode: "live" });
+    expect(await mode()).toEqual({ narrow: false, tracks: true, stages: 9, sections: 9, walkMode: "live" });
     await page.evaluate((v) => window.scrollTo({ top: v, behavior: "instant" }), await yAt(page, "setup", 0.8));
     await frames(page);
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect.poll(mode, { timeout: 5000 }).toEqual({ narrow: true, tracks: false, stages: 0, sections: 8, stepsMode: "narrow" });
+    await expect.poll(mode, { timeout: 5000 }).toEqual({ narrow: true, tracks: false, stages: 0, sections: 9, walkMode: "narrow" });
     // still at the setup section
     const inView = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-section-root]")].find((s) => s.getBoundingClientRect().bottom > 1)?.dataset.sectionRoot);
     await frames(page);
     expect(await inView()).toBe("setup");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await expect.poll(mode, { timeout: 5000 }).toEqual({ narrow: false, tracks: true, stages: 8, sections: 8, stepsMode: "live" });
+    await expect.poll(mode, { timeout: 5000 }).toEqual({ narrow: false, tracks: true, stages: 9, sections: 9, walkMode: "live" });
     expect(await withModule<string | undefined>(page, "/src/page/shell.ts", "m.anchorOf(scrollY)?.key")).toBe("setup");
     expect(errors).toEqual([]);
     await page.context().close();
@@ -398,13 +384,13 @@ describe("narrow page: forge", () => {
     expect(idle).toBeGreaterThan(0);
     expect(idle).toBeLessThanOrEqual(33);
     expect(moving).toBeLessThanOrEqual(33);
-    // liquid only: the block states (steps 03-05, impact onwards) stay blobs
-    for (const key of ["steps", "impact", "release"]) {
+    // liquid only: the block states (assay, refine, gate onwards) stay blobs
+    for (const key of ["walkthrough", "gate", "close"]) {
       await page.evaluate((k) => {
-        const el = k === "steps" ? document.querySelector<HTMLElement>("[data-stack='5']")! : document.querySelector<HTMLElement>(`[data-section-root='${k}']`)!;
+        const el = k === "walkthrough" ? document.querySelector<HTMLElement>("[data-stack='3']")! : document.querySelector<HTMLElement>(`[data-section-root='${k}']`)!;
         window.scrollTo({ top: el.getBoundingClientRect().top + scrollY - 100, behavior: "instant" });
       }, key);
-      await expect.poll(async () => (await st()).state, { timeout: 30_000, interval: 100 }).toMatch(key === "steps" ? /^steps\.05/ : new RegExp(`^${key}\\.read`));
+      await expect.poll(async () => (await st()).state, { timeout: 30_000, interval: 100 }).toBe(key === "walkthrough" ? "walkthrough.refine" : key);
       await page.waitForTimeout(1200);
       expect((await st()).u.u_form).toBeLessThan(0.7);
     }
@@ -429,7 +415,7 @@ describe("narrow page: forge", () => {
       return { p95: all[Math.floor(all.length * 0.95)]!, max: all[all.length - 1]! };
     };
     const out: Record<string, { p95: number; max: number }> = {};
-    for (const key of ["hero", "inspection", "answer", "steps", "impact", "release"]) {
+    for (const key of KEYS) {
       await page.evaluate((k) => window.scrollTo({ top: document.querySelector<HTMLElement>(`[data-section-root='${k}']`)!.getBoundingClientRect().top + scrollY, behavior: "instant" }), key);
       await page.waitForTimeout(2500);
       // the copy covers the whole width of a phone: the whole viewport is "behind the copy"
@@ -452,9 +438,9 @@ describe("narrow page: forge", () => {
       canvas: document.querySelectorAll("canvas").length,
       forge: "forge" in document.documentElement.dataset,
       narrow: "narrow" in document.documentElement.dataset,
-      ground: getComputedStyle(document.querySelector("[data-section-root='inspection'] .sec")!).backgroundColor,
+      ground: getComputedStyle(document.querySelector("[data-section-root='why'] .sec")!).backgroundColor,
     }));
-    expect(m).toEqual({ canvas: 0, forge: false, narrow: true, ground: "rgb(25, 18, 16)" });
+    expect(m).toEqual({ canvas: 0, forge: false, narrow: true, ground: "rgb(11, 12, 14)" });
     expect(errors).toEqual([]);
     await page.context().close();
   });
@@ -476,7 +462,7 @@ describe("narrow page: regression baselines at 390 (settled; our own render, no 
         const r = document.querySelector<HTMLElement>(`[data-section-root='${k}']`)!.getBoundingClientRect();
         return { y: Math.round(r.top + scrollY), h: Math.round(r.height) };
       }, key);
-      // the section's first 1600 px (steps runs ~10000: its head, rail and first step)
+      // the section's first 1600 px (the walkthrough runs longer: its head, rail and first beat)
       const clip = { x: 0, y: box.y, width: 390, height: Math.min(box.h, 1600) };
       const actual = PNG.sync.read(await page.screenshot({ clip, fullPage: true, animations: "disabled", caret: "hide" }));
       await page.context().close();

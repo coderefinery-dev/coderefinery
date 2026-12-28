@@ -21,7 +21,7 @@ export interface ManifestEntry {
   width: number;
   height: number;
 }
-export const manifest: ManifestEntry[] = JSON.parse(readFileSync(resolve(repoRoot, "designs/exports/v4/manifest.json"), "utf8"));
+export const manifest: ManifestEntry[] = JSON.parse(readFileSync(resolve(repoRoot, "web/tests/visual/design/manifest.json"), "utf8"));
 const statusFile: Record<string, unknown> = JSON.parse(readFileSync(resolve(here, "status.json"), "utf8"));
 export const status = Object.fromEntries(Object.entries(statusFile).filter(([, v]) => typeof v === "string")) as Record<string, "todo" | "done">;
 /** "section/state" frames with no Pen reference: regression baseline only (made from our own build) */
@@ -38,7 +38,7 @@ export const thresholds = JSON.parse(readFileSync(resolve(here, "thresholds.json
  */
 export const W = 1440;
 export const SCALE = 2;
-/** the page ground under transparent Pen exports (answer, steps/02, setup, release) */
+/** the page ground under transparent Pen exports */
 export const COKE: [number, number, number] = [0x0b, 0x0c, 0x0e];
 /** most device px a Pen export may differ in height from 2 x the design height (it rounds half px up) */
 export const MAX_HEIGHT_SLACK = 2;

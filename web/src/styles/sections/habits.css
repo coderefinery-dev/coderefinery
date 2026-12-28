@@ -1,0 +1,23 @@
+/* habits (Pen riZAD): the text column over the free column (the liquid rests top right), then three habit columns
+   across both, each under a hairline */
+.sec-habits .habits__grid { flex-direction: column; gap: 56px; padding-bottom: 72px; }
+.sec-habits .habits__top { display: flex; flex: 1 1 0; gap: 80px; min-height: 0; }
+.sec-habits .habits__text { gap: 24px; }
+.sec-habits .habits__lead { width: 700px; }
+.sec-habits .habits__list { display: flex; flex-shrink: 0; gap: 48px; }
+.sec-habits .habit { position: relative; display: flex; flex-direction: column; flex: 1 1 0; gap: 14px; min-width: 0; padding-top: 18px; }
+/* the 1 px top rule, centred on the box edge (components.css "Hairlines") */
+.sec-habits .habit::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--hair); transform: translateY(-0.5px); pointer-events: none; }
+.sec-habits :is(.habit__title, .habit__body, .habit__note) { width: 368px; }
+/* the figure: Martian Mono 56 in slag, no glow and no tracking (unlike the why figures) */
+.sec-habits .habit__num { font: var(--t-figure-xl); color: var(--fail); white-space: nowrap; transform: translateY(0.5px); }
+.sec-habits .habit__src { display: flex; }
+
+/* narrow page: one column; the habits stack under the lead, each under its hairline */
+html[data-narrow] .sec-habits .habits__grid { gap: 40px; padding: var(--pad-n) var(--gutter-n); }
+html[data-narrow] .sec-habits .habits__top { flex: none; flex-direction: column; gap: 0; }
+html[data-narrow] .sec-habits .habits__top .col-free { display: none; }
+html[data-narrow] .sec-habits .habits__lead { width: auto; }
+html[data-narrow] .sec-habits .habits__list { flex-direction: column; gap: 40px; }
+html[data-narrow] .sec-habits :is(.habit__title, .habit__body, .habit__note) { width: auto; max-width: 100%; }
+html[data-narrow] .sec-habits .habit__src { margin: -12px 0; }

@@ -1,5 +1,5 @@
 export interface MountOpts {
-  /** state key from the URL contract (e.g. "final", "01", "k2") */
+  /** state key from the URL contract (e.g. "final", "measure") */
   state?: string;
   /** render the final state immediately: no motion, no transitions, no stage */
   settled?: boolean;
@@ -19,7 +19,7 @@ export interface TrackViewport {
 
 /**
  * A section's hold phase on the live page (src/page/tracks.ts): by default one viewport of scroll (20 % of a span of
- * five viewports) where nothing moves. A section that scrubs its own story across the hold (steps, impact) makes it
+ * five viewports) where nothing moves. A section that scrubs its own story across the hold (the walkthrough) makes it
  * longer and reads its progress with `onHold(key, fn)` (src/page/track.ts). Settled / reduced motion: no hold.
  */
 export interface HoldSpec {
@@ -37,7 +37,7 @@ export interface SectionDef {
   defaultState: string;
   /** design height (px at scale 1, 1440 wide) of each state: frame.html's viewport and the manifest use it */
   heights: Readonly<Record<string, number>>;
-  /** live page only: a longer hold scrubbed by the section (steps, impact) */
+  /** live page only: a longer hold scrubbed by the section (the walkthrough) */
   hold?: HoldSpec;
   /** render into root (replace its content). May return a dispose function. */
   mount(root: HTMLElement, opts: MountOpts): void | (() => void);

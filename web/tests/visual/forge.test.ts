@@ -4,39 +4,47 @@ import { PNG } from "pngjs";
 import { launch, newPageAt, openLive, scrollToP, withModule } from "./harness";
 
 /**
- * Forge smoke (src/page/forge): on index.html with motion allowed, one fixed WebGL canvas sits behind the sections,
- * draws continuously (always animated), at an adaptive render scale, and the page logs no console errors. With
- * reduced motion there is no canvas and the grounds stay solid. The state machine is in tracks.test.ts.
- * Life (life.ts): breathing while idle, the transition curves, the per-section shapes, the liquid narrative (hero /
- * inspection / answer / steps 01-02 liquid, the block from steps 03) and the lava kept dark behind the copy. The
- * software renderer is slow: these poll forgeStats instead of sleeping for exact times.
+ * Forge (src/page/forge): on index.html with motion allowed, one fixed WebGL canvas sits behind the sections, draws
+ * continuously (always animated), at an adaptive render scale, and the page logs no console errors. With reduced
+ * motion there is no canvas and the grounds stay solid. The v5 model: a rest pose per section (u_scale 0.72), the
+ * eruption across each hand-over (peak 1.7 major, 1.2 minor, heat 1, spread 1.4, the heat centre gliding through the
+ * mid point), no eruption between the walkthrough's beats, the liquid -> block narrative, breathing, the re-form, the
+ * ground kept dark behind the copy. The software renderer is slow: these poll forgeStats instead of sleeping.
  */
 const FORGE = "/src/page/forge/index.ts";
 const draws = (page: Page) => withModule<number>(page, FORGE, "m.forgeStats.draws");
 const open = openLive;
 const LIFE = "/src/page/forge/life.ts";
 /**
- * ground luminance ceilings behind copy (0..1): the calm steel ground measures p95 ~0.12, max ~0.3; a lit lava vein
- * is ~0.6+, so bright veins under the text fail
+ * ground luminance ceilings behind copy (0..1): the v5 rests measure p95 0.05-0.10, max 0.13-0.29 behind the text
+ * columns; a lit lava vein is ~0.6+, so bright veins under the text fail
  */
 const LUM_P95 = 0.16;
 const LUM_MAX = 0.45;
-const poll = { timeout: 30_000, interval: 100 };
+const poll = { timeout: 60_000, interval: 150 };
 
 interface Stats {
   state: string;
+  erupt: number;
   moving: boolean;
+  settled: boolean;
   breath: number;
   offsets: { spin: number; tilt: number; y: number; az: number };
   u: Record<string, number>;
-  transition: { key: string; from: string; frames: number; minForm: number; maxBreath: number; maxTwist: number };
+  transition: { key: string; from: string; frames: number; minForm: number; maxBreath: number; maxTwist: number; maxScale: number };
 }
 const stats = (page: Page) => withModule<Stats>(page, FORGE, "JSON.parse(JSON.stringify(m.forgeStats))");
-/** wait until `state` has landed and the breathing has faded in */
+/** wait until `state` has landed (what is drawn has settled) and the breathing has faded in */
 const settle = (page: Page, state: string) =>
   expect.poll(async () => {
     const s = await stats(page);
     return s.state === state && !s.moving && s.breath === 1;
+  }, poll).toBe(true);
+/** wait until what is drawn has settled on the scrubbed value at `state` (inside a hand-over too) */
+const still = (page: Page, state: string) =>
+  expect.poll(async () => {
+    const s = await stats(page);
+    return s.state === state && s.settled;
   }, poll).toBe(true);
 /** samples of forgeStats over `ms` (at least `n`), polling */
 async function sample(page: Page, ms: number, n = 6): Promise<Stats[]> {
@@ -70,6 +78,7 @@ async function groundLuminance(page: Page, clip: { x: number; y: number; width: 
   return { p95: all[Math.floor(all.length * 0.95)]!, max: all[all.length - 1]! };
 }
 
+
 describe("forge", () => {
   let browser: Browser;
   const baseUrl = inject("baseUrl");
@@ -89,7 +98,8 @@ describe("forge", () => {
       const c = document.querySelector<HTMLCanvasElement>("canvas[data-forge]")!;
       const cs = getComputedStyle(c);
       const main = getComputedStyle(document.getElementById("page")!);
-      const slot = getComputedStyle(document.querySelector("[data-section-root='inspection']")!);
+      const slot = getComputedStyle(document.querySelector("[data-section-root='why']")!);
+      const sec = getComputedStyle(document.querySelector("[data-section-root='why'] .sec")!);
       return {
         count: document.querySelectorAll("canvas").length,
         webgl: !!c.getContext("webgl"),
@@ -100,26 +110,20 @@ describe("forge", () => {
         first: document.body.firstElementChild === c,
         width: c.width,
         cssWidth: c.getBoundingClientRect().width,
-        slotGround: slot.backgroundColor,
+        grounds: [slot.backgroundColor, sec.backgroundColor],
         rendering: cs.imageRendering,
       };
     });
-    expect(m.count).toBe(1);
-    expect(m.webgl).toBe(true);
-    expect(m.position).toBe("fixed");
-    expect(m.pointer).toBe("none");
+    expect(m).toMatchObject({ count: 1, webgl: true, position: "fixed", pointer: "none", first: true, cssWidth: 1440, rendering: "auto" });
     expect(m.z).toBeLessThan(m.pageZ);
-    expect(m.first).toBe(true);
     // the backing store follows the CSS size x the render scale (0.8 .. min(DPR, 1.5)), upscaled smoothly
     const st = await withModule<{ running: boolean; draws: number; scale: number; width: number }>(page, FORGE, "({ ...m.forgeStats })");
     expect(st.scale).toBeGreaterThanOrEqual(0.8);
     expect(st.scale).toBeLessThanOrEqual(1.5);
     expect(st.width).toBe(Math.round(1440 * st.scale));
     expect(m.width).toBeLessThanOrEqual(Math.round(1440 * 1.5));
-    expect(m.cssWidth).toBe(1440);
-    expect(m.rendering).toBe("auto");
     // grounds go transparent while the canvas carries them
-    expect(m.slotGround).toBe("rgba(0, 0, 0, 0)");
+    expect(m.grounds).toEqual(["rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0)"]);
     expect(st.running).toBe(true);
     expect(st.draws).toBeGreaterThan(0);
     // always animated: it keeps drawing while nothing else moves
@@ -130,6 +134,94 @@ describe("forge", () => {
     await page.context().close();
   });
 
+  test("rest: every section rests at u_scale 0.72, heat 0.8, spread 0.9, its own heat centre and metal (poses.json)", async () => {
+    const page = await newPageAt(browser, 1440, 900, { motion: true });
+    const errors = await open(page, `${baseUrl}/`);
+    await page.waitForFunction(() => "forge" in document.documentElement.dataset, undefined, { timeout: 30_000 });
+    const poses = await withModule<Record<string, Record<string, number>>>(
+      page,
+      "/src/page/forge/poses.ts",
+      `Object.fromEntries(["hero", "why", "habits", "walkthrough.measure", "walkthrough.assay", "walkthrough.refine", "gate", "time", "setup", "trust", "close"].map((k) => [k, m.pose(k)]))`,
+    );
+    for (const [k, u] of Object.entries(poses)) expect([k, u.u_scale, u.u_heat, u.u_spread]).toEqual([k, 0.72, 0.8, 0.9]);
+    // each section's metal is its own: position and shape differ (the beats share their place, top right)
+    const where = Object.entries(poses).filter(([k]) => !k.startsWith("walkthrough.a") && !k.startsWith("walkthrough.r")).map(([, u]) => [u.u_blockX, u.u_blockY, u.u_blockW, u.u_blockH].join("/"));
+    expect(new Set(where).size).toBe(where.length);
+    // live: the landed rest is the pose (heat centre, metal), at rest scale
+    for (const [key, p] of [["gate", 0.8], ["trust", 0.8]] as const) {
+      await scrollToP(page, key, p);
+      await settle(page, key);
+      const u = (await stats(page)).u;
+      expect([u.u_scale, u.u_heat, u.u_spread, u.u_heatX, u.u_heatY, u.u_blockW, u.u_blockH]).toEqual([0.72, 0.8, 0.9, poses[key]!.u_heatX, poses[key]!.u_heatY, poses[key]!.u_blockW, poses[key]!.u_blockH]);
+    }
+    expect(errors).toEqual([]);
+    await page.context().close();
+  }, 180_000);
+
+  test("eruption: a major hand-over peaks at u_scale 1.7, a minor one at 1.2 (heat 1, spread 1.4), then settles back to 0.72", async () => {
+    const page = await newPageAt(browser, 1440, 900, { motion: true });
+    const errors = await open(page, `${baseUrl}/`);
+    await page.waitForFunction(() => "forge" in document.documentElement.dataset, undefined, { timeout: 30_000 });
+    const T = await withModule<{ mid: { u_heatX: number; u_heatY: number } }>(page, "/src/page/forge/poses.ts", "({ mid: m.MID })");
+    // the peak sits at the leaving section's 1 = the next one's 0.1 (half way through the hand-over window)
+    for (const [key, peak, from] of [["why", 1.7, "hero"], ["habits", 1.2, "why"], ["walkthrough", 1.7, "habits"], ["time", 1.2, "gate"], ["close", 1.7, "trust"]] as const) {
+      await scrollToP(page, key, 0.1);
+      await still(page, `${from}>${key}`);
+      const s = await stats(page);
+      expect(s.erupt).toBeCloseTo(1, 3);
+      expect(s.u.u_scale).toBeCloseTo(peak, 3);
+      expect(s.u.u_heat).toBeCloseTo(1, 3);
+      expect(s.u.u_spread).toBeCloseTo(1.4, 3);
+      // the heat centre passes the mid point between the two clean areas
+      expect(s.u.u_heatX).toBeCloseTo(T.mid.u_heatX, 3);
+      expect(s.u.u_heatY).toBeCloseTo(T.mid.u_heatY, 3);
+    }
+    // a quarter of the way in: on its way up, below the peak
+    await scrollToP(page, "why", 0.05);
+    await still(page, "hero>why");
+    const up = (await stats(page)).u.u_scale!;
+    expect(up).toBeGreaterThan(0.72);
+    expect(up).toBeLessThan(1.7);
+    // past the window (the next section's 0.2): back at rest, the eruption logged on the way
+    await scrollToP(page, "why", 0.3);
+    await settle(page, "why");
+    const s = await stats(page);
+    expect([s.erupt, s.u.u_scale, s.u.u_heat, s.u.u_spread]).toEqual([0, 0.72, 0.8, 0.9]);
+    expect(s.transition.key).toBe("why");
+    expect(errors).toEqual([]);
+    await page.context().close();
+  }, 240_000);
+
+  test("walkthrough: no eruption between beats; measure liquid, assay forms the block, refine shines and widens", async () => {
+    const page = await newPageAt(browser, 1440, 900, { motion: true });
+    const errors = await open(page, `${baseUrl}/`);
+    await page.waitForFunction(() => "forge" in document.documentElement.dataset, undefined, { timeout: 30_000 });
+    const beat = async (k: number, name: string) => {
+      await scrollToP(page, "walkthrough", 0.7 + (0.2 * (2 * k - 1)) / 6);
+      await settle(page, `walkthrough.${name}`);
+      return stats(page);
+    };
+    const m = await beat(1, "measure");
+    expect(m.u.u_form).toBeLessThan(0.7);
+    const a = await beat(2, "assay");
+    // the switch ran at rest scale: never above 0.72, and it forms the block
+    expect(a.transition).toMatchObject({ key: "walkthrough.assay", from: "walkthrough.measure" });
+    expect(a.transition.maxScale).toBeCloseTo(0.72, 6);
+    expect(a.u.u_form).toBe(1);
+    expect(a.u.u_dam).toBeCloseTo(0.5, 6);
+    const r = await beat(3, "refine");
+    expect(r.transition.maxScale).toBeCloseTo(0.72, 6);
+    expect([r.u.u_form, r.u.u_dam, r.u.u_blockW]).toEqual([1, 1, 0.42]);
+    expect(r.u.u_lightInt).toBeGreaterThanOrEqual(1.8);
+    // the metal stays top right through all three beats
+    for (const s of [m, a, r]) {
+      expect(s.u.u_blockX).toBe(0.8);
+      expect(s.u.u_blockY).toBeCloseTo(0.3, 1); // ± the breathing float
+    }
+    expect(errors).toEqual([]);
+    await page.context().close();
+  }, 180_000);
+
   test("life: idle breathing moves the block within the amplitudes", async () => {
     const page = await newPageAt(browser, 1440, 900, { motion: true });
     const errors = await open(page, `${baseUrl}/`);
@@ -137,7 +229,7 @@ describe("forge", () => {
     const k = await withModule<Record<string, number>>(page, LIFE, "({ spin: m.BREATH_SPIN, tilt: m.BREATH_TILT, y: m.BREATH_FLOAT, az: m.BREATH_LIGHT, min: m.MIN_PERIOD_S, periods: Math.min(m.BREATH_SPIN_S, m.BREATH_TILT_S, m.BREATH_FLOAT_S, m.BREATH_LIGHT_S) })");
     expect(k.periods).toBeGreaterThanOrEqual(k.min!);
     await scrollToP(page, "setup", 0.8);
-    await settle(page, "setup.read");
+    await settle(page, "setup");
     const xs = await sample(page, 3000);
     for (const s of xs) {
       expect(Math.abs(s.offsets.spin)).toBeLessThanOrEqual(k.spin! + 1e-9);
@@ -151,116 +243,110 @@ describe("forge", () => {
     expect(range(xs.map((s) => s.u.u_blockY!))).toBeGreaterThan(0.00001);
     expect(range(xs.map((s) => s.u.u_lightAz!))).toBeGreaterThan(0.1);
     expect(range(xs.map((s) => s.u.u_spin!))).toBeLessThanOrEqual(2 * k.spin!);
+    // the rest pose itself never changes scale while breathing
+    for (const s of xs) expect(s.u.u_scale).toBe(0.72);
     expect(errors).toEqual([]);
     await page.context().close();
-  }, 120_000);
+  }, 180_000);
 
-  test("life: a section transition has no breathing, softens (form < 1) and swirls the Damascus, then lands solid", async () => {
+  test("life: a hand-over between solid poses has no breathing, softens (form < 1) and swirls the Damascus, then lands solid", async () => {
     const page = await newPageAt(browser, 1440, 900, { motion: true });
     const errors = await open(page, `${baseUrl}/`);
     await page.waitForFunction(() => "forge" in document.documentElement.dataset, undefined, { timeout: 30_000 });
     await scrollToP(page, "setup", 0.8);
-    await settle(page, "setup.read");
-    await scrollToP(page, "legacy", 0.05);
-    await expect.poll(async () => {
-      const s = await stats(page);
-      return s.transition.key === "legacy.arrive" && !s.moving;
-    }, poll).toBe(true);
+    await settle(page, "setup");
+    // walk through the hand-over in small steps (a reader scrolling), then land in trust
+    for (const p of [0.04, 0.08, 0.1, 0.12, 0.16, 0.25]) {
+      await scrollToP(page, "trust", p);
+      await page.waitForTimeout(400);
+    }
+    await settle(page, "trust");
     const s = await stats(page);
-    expect(s.transition).toMatchObject({ key: "legacy.arrive", from: "setup.read", maxBreath: 0 });
-    expect(s.transition.frames).toBeGreaterThan(0);
-    // the dip: below 1, never below 1 - FORM_DIP; the twist above the gate's 1.8
     const dip = await withModule<number>(page, LIFE, "m.FORM_DIP");
-    expect(s.transition.minForm).toBeLessThan(1);
-    expect(s.transition.minForm).toBeGreaterThanOrEqual(1 - dip - 1e-9);
-    expect(s.transition.maxTwist).toBeGreaterThan(1.8);
     // landed: solid again, the twist settled
+    expect(s.transition.from).toBe("setup>trust");
     expect(s.u.u_form).toBe(1);
     expect(s.u.u_damTwist).toBeCloseTo(1.8, 6);
+    // mid hand-over: no breathing, the block softened (never below 1 - FORM_DIP) and the twist above 1.8
+    await scrollToP(page, "trust", 0.1);
+    await still(page, "setup>trust");
+    const mid = await stats(page);
+    expect(mid.breath).toBe(0);
+    expect(mid.u.u_form).toBeLessThan(1);
+    expect(mid.u.u_form).toBeGreaterThanOrEqual(1 - dip - 1e-9);
+    expect(mid.u.u_damTwist).toBeGreaterThan(1.8);
     expect(errors).toEqual([]);
     await page.context().close();
-  }, 120_000);
+  }, 240_000);
 
-  test("life: every block section has its own shape (u_blockW / u_blockH), live and in the poses", async () => {
-    const page = await newPageAt(browser, 1440, 900, { motion: true });
-    await open(page, `${baseUrl}/`);
-    await page.waitForFunction(() => "forge" in document.documentElement.dataset, undefined, { timeout: 30_000 });
-    const shapes = await withModule<Record<string, [number, number]>>(
-      page,
-      "/src/page/forge/poses.ts",
-      `Object.fromEntries(["impact", "setup", "legacy", "release"].map((k) => { const r = m.sectionPoses(k, true).read; return [k, [r.u_blockW, r.u_blockH]]; }).concat([["steps", [m.stepPose(3).u_blockW, m.stepPose(3).u_blockH]]]))`,
-    );
-    const pairs = Object.values(shapes).map((p) => p.join("/"));
-    expect(new Set(pairs).size).toBe(pairs.length);
-    // the release is the bookend: the hero's width (the base block)
-    const base = await withModule<number>(page, "/src/page/forge/poses.ts", 'm.pose("hero.top").u_blockW');
-    expect(shapes.release![0]).toBe(base);
-    for (const w of Object.values(shapes)) expect(w[0]).toBeGreaterThanOrEqual(0.1);
-    // live: the landed read pose carries its section's shape
-    for (const key of ["impact", "legacy"]) {
-      await scrollToP(page, key, key === "impact" ? 0.95 * 0.9 : 0.8);
-      await settle(page, `${key}.read`);
-      const u = (await stats(page)).u;
-      expect([u.u_blockW, u.u_blockH]).toEqual(shapes[key]);
-    }
-    await page.context().close();
-  }, 120_000);
-
-  test("narrative: the hero stays liquid (blobs, never the block); steps 01-02 liquid, 03 the block", async () => {
+  test("narrative: hero, why, habits and measure are liquid (the hero never the block); gate onwards is the block", async () => {
     const page = await newPageAt(browser, 1440, 900, { motion: true });
     const errors = await open(page, `${baseUrl}/`);
     await page.waitForFunction(() => "forge" in document.documentElement.dataset, undefined, { timeout: 30_000 });
     // the background fades in
     expect(await page.evaluate(() => document.querySelector<HTMLElement>("canvas[data-forge]")!.style.opacity)).toBe("1");
-    await settle(page, "hero.read");
+    await settle(page, "hero");
     const hero = (await sample(page, 3000)).map((s) => s.u.u_form!);
     for (const f of hero) {
       expect(f).toBeGreaterThan(0.3);
       expect(f).toBeLessThan(0.65);
     }
     expect(range(hero)).toBeGreaterThan(0.005);
-    const step = async (k: number) => {
-      await scrollToP(page, "steps", 0.7 + (0.2 * (2 * k - 1)) / 10);
-      await settle(page, `steps.0${k}`);
-      return (await stats(page)).u.u_form!;
-    };
-    expect(await step(1)).toBeLessThan(0.7);
-    expect(await step(2)).toBeLessThan(0.7);
-    expect(await step(3)).toBe(1);
-    expect(await step(4)).toBe(1);
+    for (const key of ["why", "habits"]) {
+      await scrollToP(page, key, 0.8);
+      await settle(page, key);
+      expect((await stats(page)).u.u_form).toBeLessThan(0.7);
+    }
+    for (const key of ["gate", "close"]) {
+      await scrollToP(page, key, 0.8);
+      await settle(page, key);
+      expect((await stats(page)).u.u_form).toBe(1);
+    }
     expect(errors).toEqual([]);
     await page.context().close();
-  }, 150_000);
+  }, 180_000);
 
-  test("inspection: the metal runs hot / cold, the lava stays calm and dark behind the copy (hero, answer too)", async () => {
+  test("why: the metal runs hot / cold, the lava stays calm; the ground is dark behind every text column at rest", async () => {
     const page = await newPageAt(browser, 1440, 900, { motion: true });
     const errors = await open(page, `${baseUrl}/`);
     await page.waitForFunction(() => "forge" in document.documentElement.dataset, undefined, { timeout: 30_000 });
-    await scrollToP(page, "inspection", 0.8);
-    await settle(page, "inspection.read");
+    await scrollToP(page, "why", 0.8);
+    await settle(page, "why");
     const xs = await sample(page, 6000, 10);
     // the metal swings (glow, light, form); the lava does not (u_heat constant)
     expect(range(xs.map((s) => s.u.u_glow!))).toBeGreaterThan(0.2);
     expect(range(xs.map((s) => s.u.u_lightInt!))).toBeGreaterThan(0.15);
     expect(range(xs.map((s) => s.u.u_form!))).toBeGreaterThan(0.02);
     expect(range(xs.map((s) => s.u.u_heat!))).toBe(0);
-    // the ground behind the stat grid over ~6 s: dark enough for the copy
-    const grid = await groundLuminance(page, { x: 64, y: 300, width: 1312, height: 420 }, 6000, 4);
-    // the hero's copy column and the answer's rows
-    await scrollToP(page, "hero", 0.8);
-    await settle(page, "hero.read");
-    const hero = await groundLuminance(page, { x: 64, y: 290, width: 780, height: 470 }, 2000, 2);
-    await scrollToP(page, "answer", 0.8);
-    await settle(page, "answer.read");
-    const answer = await groundLuminance(page, { x: 120, y: 90, width: 1200, height: 680 }, 2000, 2);
-    console.log(`ground luminance behind copy: inspection ${JSON.stringify(grid)}, hero ${JSON.stringify(hero)}, answer ${JSON.stringify(answer)}`);
-    for (const g of [grid, hero, answer]) {
-      expect(g.p95).toBeLessThan(LUM_P95);
-      expect(g.max).toBeLessThan(LUM_MAX);
+    // the text column of each layout (the why section mirrors the grid: its text column is on the right; habits has
+    // its text column top left and the three habits across both columns below, the liquid resting top right)
+    const areas: [string, string, number, { x: number; y: number; width: number; height: number }][] = [
+      ["why", "why", 0.8, { x: 600, y: 72, width: 760, height: 560 }],
+      ["hero", "hero", 0.7, { x: 80, y: 90, width: 760, height: 720 }],
+      ["habits", "habits", 0.8, { x: 80, y: 72, width: 760, height: 288 }],
+      ["habits.list", "habits", 0.8, { x: 80, y: 434, width: 1280, height: 394 }],
+      ["walkthrough", "walkthrough", 0.75, { x: 80, y: 72, width: 760, height: 420 }],
+      ["gate", "gate", 0.8, { x: 80, y: 72, width: 760, height: 640 }],
+      ["time", "time", 0.8, { x: 80, y: 72, width: 760, height: 560 }],
+      ["trust", "trust", 0.8, { x: 80, y: 72, width: 1280, height: 520 }],
+      ["close", "close", 0.8, { x: 80, y: 280, width: 760, height: 280 }],
+    ];
+    const out: Record<string, { p95: number; max: number }> = {};
+    for (const [name, key, p, clip] of areas) {
+      await scrollToP(page, key, p);
+      await settle(page, key === "walkthrough" ? "walkthrough.measure" : key);
+      out[name] = await groundLuminance(page, clip, 1500, 2);
     }
+    console.log(`ground luminance behind the text columns: ${JSON.stringify(out)}`);
+    for (const [key, g] of Object.entries(out)) {
+      expect(g.p95, key).toBeLessThan(LUM_P95);
+      expect(g.max, key).toBeLessThan(LUM_MAX);
+    }
+    // smoke: the canvas is not blank behind the copy (some light in the ground)
+    expect(Math.max(...Object.values(out).map((g) => g.max))).toBeGreaterThan(0.05);
     expect(errors).toEqual([]);
     await page.context().close();
-  }, 300_000);
+  }, 600_000);
 
   test("reduced motion: no canvas, solid grounds, everything at its end state", async () => {
     const page = await newPageAt(browser, 1440, 900);
@@ -268,10 +354,10 @@ describe("forge", () => {
     const m = await page.evaluate(() => ({
       canvas: document.querySelectorAll("canvas").length,
       forge: "forge" in document.documentElement.dataset,
-      ground: getComputedStyle(document.querySelector("[data-section-root='inspection'] .sec")!).backgroundColor,
+      ground: getComputedStyle(document.querySelector("[data-section-root='why'] .sec")!).backgroundColor,
       stages: document.querySelectorAll(".slot__stage").length,
     }));
-    expect(m).toEqual({ canvas: 0, forge: false, ground: "rgb(25, 18, 16)", stages: 0 });
+    expect(m).toEqual({ canvas: 0, forge: false, ground: "rgb(11, 12, 14)", stages: 0 });
     expect(errors).toEqual([]);
     await page.context().close();
   });

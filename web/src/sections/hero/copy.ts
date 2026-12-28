@@ -1,38 +1,29 @@
-/** Every string of the hero (issuer bar + spec strip + hero). Owner: edit here. */
-import type { CommandToken } from "../../components/command-box";
-import type { SpecField } from "../../components/spec-strip";
+/** Every string of the hero (Pen oOAl9, storyboard v5 nXdrn, approved 2026-12-24). Owner: edit here. */
+import type { TermLine } from "../../components/terminal";
+import { CI, DOCS, INSTALL, REPO } from "../links";
 
 export const copy = {
-  docType: "QUALITY CHECKS · for code written by agents",
-  nav: {
-    /** OPEN: the docs link has no target yet (spec: hide it until docs exist). Rendered as designed, href "#", aria-disabled. */
-    docs: { label: "docs", href: "#" },
-    github: { label: "github", href: "https://github.com/matheusAle/coderefinery" },
-  },
-  strip: [
-    { key: "input", value: "one change @ HEAD" },
-    { key: "steps", value: "measure → assay → refine" },
-    { key: "method", value: "deterministic · no model" },
-    { key: "stops at", value: "05 · gate, in CI" },
-  ] satisfies SpecField[],
-  headline: {
-    /** two lines, as set in the design (owner copy, 2026-12-06) */
-    lines: ["The same agent writes", "and tests the same code."],
-    molten: "Nobody measures either.",
-  },
-  sub: {
-    before: "Finds duplicate code and scores complexity.",
-    highlight: "Mutation tests name the tests that check nothing.",
-    after: "In CI, only the tests a change reaches run.",
-  },
-  context: "Agents write and review code faster than ever. Judging its quality, and whether its tests catch anything, takes checks that give the same answer every time. That is what keeps an agent on course.",
-  stamp: {
-    title: "INSTALL THE SKILL",
-    command: "npx skills add matheusAle/coderefinery",
+  nav: { label: "primary", links: [{ label: "docs", href: DOCS }, { label: "github", href: REPO }] },
+  label: "quality checks for code written by agents",
+  /** two display lines, chalk then molten; the second is also the page title's second half */
+  headline: ["Agents write the code and the tests.", "A green run proves neither."],
+  lead: "One static binary runs each test suite once and records what every test really runs. It names the risky functions, the copied code, the bugs your tests let through and the tests that check nothing.",
+  action: { label: "Add it to CI", href: CI },
+  command: INSTALL,
+  note: "Deterministic: no model in the loop, no server. The same commit gives the same answer every time.",
+  terminal: {
+    label: "example output: pytest, then coderefinery refine",
     lines: [
-      [{ text: "npx", tone: "symbol" }, { text: "skills add" }],
-      [{ text: "matheusAle/coderefinery", tone: "value" }],
-    ] satisfies CommandToken[][],
-    note: "Installs the agent's playbook. The tool is one static Go binary with zero runtime deps.",
+      { text: "$ pytest" },
+      { text: "8 passed in 0.01s" },
+      { text: "" },
+      { text: "$ coderefinery refine" },
+      { text: "Gaps: 2 survivors" },
+      { text: "eead5bdd  pricing.py:9  survived: >= -> >", tone: "fail" },
+      { text: "6720f55c  quote.py:8    survived: >= -> >", tone: "fail" },
+      { text: "" },
+      { text: "Kills: 8 tests · 3 kill nothing, 2 shadowed", tone: "fail" },
+    ] satisfies TermLine[],
+    caption: "example · an agent's change, 8 tests, all green",
   },
 } as const;

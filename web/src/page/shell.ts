@@ -120,7 +120,8 @@ export function initPage(slots: readonly PageSlot[], mode: PageMode): () => void
       const s = h > 0 ? Math.min(S, vh / h) : S;
       const block = h * s;
       p.box.style.transform = s === 1 ? "" : `scale(${s})`;
-      const hold = holdOf(p.def, fit, L);
+      // the hero has no hold: the first scroll down leaves it (glide.ts)
+      const hold = index === 0 ? 1 : holdOf(p.def, fit, L);
       const prev = out[index - 1];
       const y0 = prev ? prev.stops.y90 : -C - E;
       const stops: TrackStops = { y0, y20: y0 + E, y70: y0 + E + C, y90: y0 + E + C + hold, y100: y0 + E + C + hold + V };

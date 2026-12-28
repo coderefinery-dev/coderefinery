@@ -1,75 +1,64 @@
 import { easeInOut } from "../../motion/ease";
+import type { LampEventDetail } from "../../motion/lamp";
 import { isSettled } from "../../motion/settled";
 import { glideActive } from "../glide";
-import { onFrame, requestFrame, type Frame } from "../loop";
-import { progressOf, timeline, type SectionSpan } from "../timeline";
-import {
-  ACTIVE_LINGER_MS,
-  ARRIVE_MS,
-  CONTENT_END,
-  FLARE_HOLD_MS,
-  FLARE_REST,
-  FORM_MS,
-  IDLE_FPS,
-  NARROW_FPS,
-  READ_MS,
-  SPIN_ARRIVE,
-  SPIN_READ,
-  SPIN_STEP,
-  STEP_FORM_MS,
-  STEP_MS,
-} from "../tracks";
+import { follow, onFrame, requestFrame, type Frame } from "../loop";
+import { timeline, type SectionSpan } from "../timeline";
+import { ACTIVE_LINGER_MS, BEAT_FORM_MS, BEAT_MS, IDLE_FPS, NARROW_FPS, SETTLE_MS, SPIN_ARRIVE, SPIN_BEAT } from "../tracks";
 import { createForgeCanvas, type ForgeCanvas } from "./canvas";
-import { applyLife, breath, breathWeight, CANVAS_FADE_MS, GATE, glintLevel, moodOf, READ_GLINT, type Glint } from "./life";
-import { heroForm, mix, narrowPose, sectionPoses, stepPose, type Uniforms } from "./poses";
+import { applyLife, breath, BREATH_FADE_MS, BREATH_OUT_MS, CANVAS_FADE_MS, GATE, glintLevel, moodOf, READ_GLINT, type Glint } from "./life";
+import { eruptionOf, MID, mix, narrowPose, restPoses, type Uniforms, type Vec3 } from "./poses";
 import { createResolution } from "./resolution";
 
 /**
- * The forge, track 1 (spec us68S, model in src/page/tracks.ts): one block of metal behind the whole page, always
- * animated, moving between STATES at the scroll points.
+ * The forge, track 1 (model and constants in src/page/tracks.ts): one block of metal behind the whole page, always
+ * animated, scrubbed by the scroll.
  *
- * - State per scroll position: the section whose runway has started last (its P >= 0) picks it: `<key>.arrive`
- *   before its 0.7, `<key>.read` from its 0.7. The hero: `hero.form` at load (u_form 0 -> the floating blobs over
- *   FORM_MS on its own clock: lake -> blobs; the hero never forms the block), then `hero.read`. Steps: `steps.0k` from setStepPose(k), and
- *   `steps.05.rest` FLARE_HOLD_MS after 05 has arrived (the glow flare rests at 1.0). Release: the bookend.
- * - A state change starts a clocked transition (ease-in-out) from wherever the uniforms are: ARRIVE_MS into another
- *   section, READ_MS from arrive to read, STEP_MS between steps. Interruptible (a new target retargets).
- * - Spin: every state carries an absolute spin, accumulated along the page (+SPIN_ARRIVE per section, +SPIN_READ per
- *   read, +SPIN_STEP per step); release rounds up to the hero's spin plus whole turns. So the block turns forward with
- *   every state and backwards only on the way back.
- * - Time: u_time runs while the tab is visible: every frame while something moves (scroll, a glide, a transition),
- *   IDLE_FPS otherwise; no frames in a hidden tab.
- * - Text Shade never drops below MIN_SHADE; Auto Spin 0.
- * - Life (life.ts) on top of the value: breathing while idle, a light sweep through every transition, a glint when a
- *   read pose lands, a soften-and-re-form between sections. A transition starts from the uniforms on screen.
+ * - Rest: the section whose runway has started last shows its rest pose (poses.json; the walkthrough: its active beat).
+ * - Hand-over: inside the next section's enter phase (the leaving one's P 0.9 -> 1 plus the next one's 0 -> 0.2) the
+ *   pose blends from the leaving rest to the next one (ease-in-out in the window's progress t) and the forge erupts:
+ *   e(t) rises ease-in-out to 1 at t 0.5 (the leaving section's 1) and falls back; u_scale goes rest -> the peak
+ *   (eruptionOf: 1.7 major, 1.2 minor) -> rest, u_heat -> its peak (1), u_spread -> its peak (1.4), and the heat
+ *   centre follows a curve from the old clean area through MID to the new one. Going up mirrors it (a function of
+ *   the scroll position). The narrow page blends the poses but never erupts (the copy covers the whole phone width).
+ * - Walkthrough beats: setBeatPose(k) switches the beat on a clock (BEAT_MS; BEAT_FORM_MS when the block forms or
+ *   melts), at rest scale: no eruption between beats.
+ * - Settle: what is drawn follows that target with a time constant of SETTLE_MS / 3 (a wheel notch or a jump never
+ *   snaps the metal; it settles about SETTLE_MS after the scroll stops).
+ * - Spin: every rest carries an absolute spin, its pose's own plus SPIN_ARRIVE per section boundary (+SPIN_BEAT per
+ *   beat); the close rounds up to the hero's framing plus at least one whole turn (the bookend's 360° turn). So the
+ *   block turns forward along the page and backwards only on the way back.
+ * - Time: u_time runs while the tab is visible: every frame while something moves (scroll, glide, settling, a beat
+ *   switch), IDLE_FPS otherwise; no frames in a hidden tab. Text Shade never drops below MIN_SHADE; Auto Spin 0.
+ * - Life (life.ts) on top: breathing while idle, moods for the liquid sections, a light sweep through every hand-over
+ *   and beat switch, a glint when a rest lands (and the gate's FAIL lamp), a soften-and-re-form between solid poses.
  */
 const MIN_SHADE = 0.5;
+/** degrees-valued uniforms settle to within SETTLE_DEG, the rest to within SETTLE_EPS, then snap to the target */
+const SETTLE_DEG = 0.05;
+const SETTLE_EPS = 0.0008;
+const DEG = new Set(["u_spin", "u_tilt", "u_lightAz", "u_lightEl"]);
 
-interface State {
-  key: string;
-  section: string;
-  pose: Uniforms;
-}
+// ---- walkthrough API, callable before the forge exists
+let beatK = 1;
 
-// ---- steps API, callable before the forge exists
-let stepK = 1;
-
-/** Steps: the active step (1..5) picks the forge state steps.0k (STEP_MS; safe to call when the forge is off). */
-export function setStepPose(k: number): void {
-  const kk = Math.min(5, Math.max(1, Math.round(k)));
-  if (kk === stepK) return;
-  stepK = kk;
+/** Walkthrough: the active beat (1 measure, 2 assay, 3 refine) picks the forge's pose (safe when the forge is off). */
+export function setBeatPose(k: number): void {
+  const kk = Math.min(3, Math.max(1, Math.round(k)));
+  if (kk === beatK) return;
+  beatK = kk;
   requestFrame();
 }
 
-/** the uniforms snapshotted in forgeStats.u (the ones life.ts moves, plus the shape) */
-const SNAPSHOT = ["u_spin", "u_tilt", "u_blockX", "u_blockY", "u_blockW", "u_blockH", "u_lightAz", "u_lightEl", "u_lightInt", "u_form", "u_dam", "u_damTwist", "u_heat", "u_glow", "u_speed", "u_spread"] as const;
+/** the uniforms snapshotted in forgeStats.u (the ones the scroll and life move, plus the shape) */
+const SNAPSHOT = ["u_scale", "u_heat", "u_spread", "u_heatX", "u_heatY", "u_spin", "u_tilt", "u_blockX", "u_blockY", "u_blockW", "u_blockH", "u_lightAz", "u_lightEl", "u_lightInt", "u_form", "u_dam", "u_damTwist", "u_glow", "u_speed"] as const;
 
 /**
- * Forge statistics (tests, perf checks): `state` is the current target state key, `scale` the render scale.
- * `moving` a transition runs, `breath` the breathing weight 0..1 and `offsets` its current offsets, `u` the last
- * computed uniforms (SNAPSHOT), `transition` a log of the current transition (frames seen, lowest u_form, highest
- * breathing weight while it ran, highest u_damTwist).
+ * Forge statistics (tests, perf checks): `state` is the target key (a section, `walkthrough.<beat>`, or `from>to`
+ * inside a hand-over), `erupt` the current eruption level e (0..1), `moving` whether what is drawn is still on its
+ * way (a hand-over, a beat switch, settling), `breath` the breathing weight 0..1 and `offsets` its offsets, `u` the
+ * last drawn uniforms (SNAPSHOT), `transition` a log of the current hand-over / beat switch (frames, lowest u_form,
+ * highest breathing weight, highest u_damTwist, highest u_scale while it ran), `scale` the render scale.
  */
 export const forgeStats = {
   draws: 0,
@@ -79,55 +68,51 @@ export const forgeStats = {
   width: 0,
   height: 0,
   state: "",
+  erupt: 0,
   scale: 0,
   cost: 0,
   moving: false,
+  /** what is drawn has reached the scrubbed target (also inside a hand-over, where `moving` stays true) */
+  settled: false,
   breath: 0,
   offsets: { spin: 0, tilt: 0, y: 0, az: 0 },
   u: {} as Record<string, number>,
-  transition: { key: "", from: "", frames: 0, minForm: 1, maxBreath: 0, maxTwist: 0 },
+  transition: { key: "", from: "", frames: 0, minForm: 1, maxBreath: 0, maxTwist: 0, maxScale: 0 },
 };
 
-/** Every state of the page in order, with its pose (absolute spin, shade floor, no auto spin; narrow: liquid, low). */
-function buildStates(spans: readonly SectionSpan[], narrow: boolean): Map<string, State> {
-  const out = new Map<string, State>();
-  const stepsAt = spans.findIndex((s) => s.key === "steps");
+/** each section's rest poses (the walkthrough: three beats) with their absolute spins; narrow: liquid and low */
+function buildRests(spans: readonly SectionSpan[], narrow: boolean): Map<string, Uniforms[]> {
+  const out = new Map<string, Uniforms[]>();
   const fin = (u: Uniforms, spin: number): Uniforms => {
     const v = { ...u, u_spin: spin, u_shade: Math.max(MIN_SHADE, u.u_shade as number), u_autoSpin: 0 };
     return narrow ? narrowPose(v) : v;
   };
-  const heroEnd = sectionPoses("hero", false).read;
-  const heroSpin = heroEnd.u_spin as number;
-  let spin = heroSpin;
-  for (const s of spans) {
-    const add = (key: string, pose: Uniforms) => out.set(key, { key, section: s.key, pose: fin(pose, spin) });
-    if (s.key === "hero") {
-      add("hero.form", heroEnd);
-      add("hero.read", heroEnd);
-      continue;
-    }
-    if (s.key === "steps") {
-      for (let k = 1; k <= 5; k++) {
-        spin += k === 1 ? SPIN_ARRIVE : SPIN_STEP;
-        add(`steps.0${k}`, stepPose(k));
-      }
-      add("steps.05.rest", { ...stepPose(5), u_glow: FLARE_REST });
-      continue;
-    }
-    const ps = sectionPoses(s.key, stepsAt >= 0 && s.index > stepsAt);
-    if (s.key === "release") {
-      spin = heroSpin + 360 * Math.ceil((spin + SPIN_ARRIVE - heroSpin) / 360);
-      add("release.arrive", ps.arrive);
-      add("release.read", ps.read);
-      continue;
-    }
-    spin += SPIN_ARRIVE;
-    add(`${s.key}.arrive`, ps.arrive);
-    spin += SPIN_READ;
-    add(`${s.key}.read`, ps.read);
-  }
+  let heroSpin = 0;
+  let spin = 0;
+  spans.forEach((s, i) => {
+    const poses = restPoses(s.key);
+    const own = poses[0]!.u_spin as number;
+    if (i === 0) {
+      heroSpin = own;
+      spin = own;
+    } else if (i === spans.length - 1 && s.key === "close") {
+      // the bookend: the hero's framing again, after at least one whole turn
+      spin = heroSpin + 360 * Math.ceil((spin + 360 - heroSpin) / 360);
+    } else spin = Math.max(spin + SPIN_ARRIVE, own + SPIN_ARRIVE * i);
+    out.set(
+      s.key,
+      poses.map((u, k) => fin(u, spin + k * SPIN_BEAT)),
+    );
+  });
   return out;
 }
+
+const hump = (t: number) => (t <= 0 || t >= 1 ? 0 : t < 0.5 ? easeInOut(2 * t) : easeInOut(2 - 2 * t));
+/** quadratic curve a -> b through m at t 0.5 */
+const through = (a: number, m: number, b: number, t: number) => {
+  const c = 2 * m - (a + b) / 2;
+  return (1 - t) * (1 - t) * a + 2 * t * (1 - t) * c + t * t * b;
+};
 
 /**
  * Start the forge (live page only). Returns null (and creates nothing) when settled, reduced motion or without
@@ -137,8 +122,7 @@ function buildStates(spans: readonly SectionSpan[], narrow: boolean): Map<string
  *
  * `narrow` (the narrow page, src/page/mode.ts): a lighter background. The render scale is capped (resolution.ts
  * NARROW_MAX_SCALE), every draw waits for NARROW_FPS (scrolling or not), the poses are liquid only and sit low
- * (poses.ts narrowPose), and the canvas is as tall as the largest viewport (100lvh: a mobile toolbar that comes and
- * goes never resizes the buffer).
+ * (poses.ts narrowPose), no eruption, and the canvas is as tall as the largest viewport (100lvh).
  */
 export function initForge(opts: { narrow?: boolean } = {}): { dispose(): void } | null {
   const narrow = !!opts.narrow;
@@ -151,6 +135,7 @@ export function initForge(opts: { narrow?: boolean } = {}): { dispose(): void } 
     offLayout();
     document.removeEventListener("visibilitychange", onVisible);
     window.removeEventListener("pointermove", onPointer);
+    document.removeEventListener("lamp", onLamp);
     canvas?.dispose();
     canvas = null;
     delete html.dataset.forge;
@@ -170,20 +155,17 @@ export function initForge(opts: { narrow?: boolean } = {}): { dispose(): void } 
   };
   size();
 
-  let states = new Map<string, State>();
+  let rests = new Map<string, Uniforms[]>();
   let built: readonly SectionSpan[] = [];
-  let formDone = false;
-  let flareAt = 0;
-  // the transition: from -> to over ms (or the hero's form path)
-  let cur: State | null = null;
-  let from: Uniforms = heroForm(0);
-  let to: Uniforms = heroForm(1);
-  let start = 0;
-  let ms = 1;
-  let path: ((t: number) => Uniforms) | null = null;
-  // life.ts: the running transition sweeps the light / re-forms the block; a read pose glints when it lands
-  let sweep = false;
-  let reform = false;
+  // the walkthrough's beat clock: from the beat value on screen to beat `to`
+  let beatFrom: Uniforms | null = null;
+  let beatTo = beatK;
+  let beatStart = 0;
+  let beatMs = 1;
+  // what is drawn (before life): follows the target
+  let drawn: Uniforms | null = null;
+  let key = "";
+  let breathW = 0;
   let glint: Glint | null = null;
   let glintAt = -Infinity;
   let time = 0;
@@ -192,131 +174,156 @@ export function initForge(opts: { narrow?: boolean } = {}): { dispose(): void } 
   let mouse: { x: number; y: number } | null = null;
   let force = true;
 
-  const valueAt = (now: number): { u: Uniforms; moving: boolean; t: number } => {
-    const t = Math.min(1, Math.max(0, (now - start) / ms));
-    return { u: path ? path(t) : mix(from, to, easeInOut(t)), moving: t < 1, t };
+  const beats = () => rests.get("walkthrough") ?? [];
+  const beatValue = (now: number): { u: Uniforms; t: number } => {
+    const to = beats()[beatTo - 1]!;
+    if (!beatFrom) return { u: to, t: 1 };
+    const t = Math.min(1, (now - beatStart) / beatMs);
+    return { u: mix(beatFrom, to, easeInOut(t)), t };
+  };
+  const restOf = (section: string, now: number): Uniforms => (section === "walkthrough" ? beatValue(now).u : rests.get(section)![0]!);
+
+  interface Target {
+    key: string;
+    section: string;
+    u: Uniforms;
+    /** hand-over or beat switch progress (1 = at rest) */
+    t: number;
+    handover: boolean;
+    e: number;
+  }
+
+  const targetOf = (f: Frame): Target => {
+    const spans = f.spans;
+    for (let i = 1; i < spans.length; i++) {
+      const b = spans[i]!;
+      if (f.y <= b.stops.y0 || f.y >= b.stops.y20) continue;
+      const a = spans[i - 1]!;
+      const t = (f.y - b.stops.y0) / Math.max(1, b.stops.y20 - b.stops.y0);
+      const ua = restOf(a.key, f.now);
+      const ub = restOf(b.key, f.now);
+      const u = mix(ua, ub, easeInOut(t));
+      const e = narrow ? 0 : hump(t);
+      if (e > 0) {
+        const peak = eruptionOf(a.key, b.key);
+        const n = (k: string) => u[k] as number;
+        u.u_scale = n("u_scale") + (peak.u_scale - n("u_scale")) * e;
+        u.u_heat = n("u_heat") + (peak.u_heat - n("u_heat")) * e;
+        u.u_spread = n("u_spread") + (peak.u_spread - n("u_spread")) * e;
+        u.u_heatX = through(ua.u_heatX as number, MID.u_heatX, ub.u_heatX as number, t);
+        u.u_heatY = through(ua.u_heatY as number, MID.u_heatY, ub.u_heatY as number, t);
+      }
+      return { key: `${a.key}>${b.key}`, section: t < 0.5 ? a.key : b.key, u, t, handover: true, e };
+    }
+    let s: SectionSpan = spans[0]!;
+    for (const x of spans) if (f.y >= x.stops.y20 || (x.index === 0 && f.y >= x.stops.y0)) s = x;
+    if (s.key === "walkthrough") {
+      const bv = beatValue(f.now);
+      return { key: `walkthrough.${["measure", "assay", "refine"][beatTo - 1]}`, section: s.key, u: bv.u, t: bv.t, handover: false, e: 0 };
+    }
+    return { key: s.key, section: s.key, u: rests.get(s.key)![0]!, t: 1, handover: false, e: 0 };
   };
 
-  /**
-   * the uniforms on screen at `now`: the state machine's value + life (breathing, moods, sweep, re-form) and, unless
-   * `withGlint` is false, the glint (a transition starts from the value without it: the glint runs on its own clock)
-   */
-  const liveAt = (now: number, withGlint = true): { u: Uniforms; moving: boolean; w: number; b: ReturnType<typeof breath> } => {
-    const v = valueAt(now);
-    const w = v.moving ? 0 : breathWeight(now - (start + ms));
-    const b = breath(now / 1000, w);
-    const u = applyLife(v.u, {
-      t: v.t,
-      sweep,
-      reform,
-      targetForm: (path ? 0 : to.u_form) as number,
-      s: now / 1000,
-      w,
-      breath: b,
-      mood: moodOf(cur?.section ?? "hero"),
-      glint: withGlint ? glint : null,
-      glintLevel: glint ? glintLevel(glint, now - glintAt) : 0,
-    });
-    return { u, moving: v.moving, w, b };
+  /** drawn += (target - drawn) * k; true while any uniform is still on its way */
+  const settle = (target: Uniforms, k: number): boolean => {
+    if (!drawn) {
+      drawn = { ...target };
+      return false;
+    }
+    let moving = false;
+    for (const name in target) {
+      const to = target[name]!;
+      const at = drawn[name] ?? to;
+      if (typeof to === "number") {
+        const d = to - (at as number);
+        if (Math.abs(d) <= (DEG.has(name) ? SETTLE_DEG : SETTLE_EPS)) drawn[name] = to;
+        else {
+          drawn[name] = (at as number) + d * k;
+          moving = true;
+        }
+      } else {
+        const v = at as Vec3;
+        const far = to.some((c, i) => Math.abs(c - v[i]!) > SETTLE_EPS);
+        drawn[name] = far ? (to.map((c, i) => v[i]! + (c - v[i]!) * k) as Vec3) : to;
+        if (far) moving = true;
+      }
+    }
+    return moving;
   };
 
-  const targetOf = (f: Frame): string => {
-    let s: SectionSpan | undefined;
-    for (const x of f.spans) if (f.y >= x.stops.y0) s = x;
-    if (!s || s.key === "hero") return formDone ? "hero.read" : "hero.form";
-    if (s.key === "steps") return stepK === 5 && flareAt && f.now - flareAt >= FLARE_HOLD_MS ? "steps.05.rest" : `steps.0${stepK}`;
-    return `${s.key}.${progressOf(s, f.y) >= CONTENT_END ? "read" : "arrive"}`;
-  };
-
-  const go = (next: State, now: number) => {
-    const prev = cur;
-    const { u } = liveAt(now, false);
-    cur = next;
-    forgeStats.state = next.key;
-    forgeStats.transition = { key: next.key, from: prev?.key ?? "", frames: 0, minForm: 1, maxBreath: 0, maxTwist: 0 };
-    sweep = false;
-    reform = false;
-    if (next.key === "hero.form") {
-      path = (t) => {
-        const u = heroForm(easeInOut(t));
-        const v = { ...u, u_shade: Math.max(MIN_SHADE, u.u_shade as number), u_autoSpin: 0 };
-        return narrow ? narrowPose(v) : v;
-      };
-      start = now;
-      ms = FORM_MS;
-      return;
-    }
-    if (prev?.key === "hero.form") formDone = true;
-    path = null;
-    from = prev ? u : next.pose;
-    to = next.pose;
-    start = now;
-    ms = !prev
-      ? 1
-      : prev.key === "hero.form" && next.key === "hero.read"
-        ? 1
-        : prev.section !== next.section
-          ? ARRIVE_MS
-          : next.key.startsWith("steps.")
-            ? Math.abs((next.pose.u_form as number) - (u.u_form as number)) > 0.3
-              ? STEP_FORM_MS
-              : STEP_MS
-            : READ_MS;
-    if (next.key === "steps.05") flareAt = 0;
-    if (prev && ms > 1) {
-      sweep = true;
-      reform = prev.section !== next.section;
-    }
-    // a read pose glints when it lands (also right after the hero's pour); the gate (steps 05) shines more
-    if (prev && (next.key.endsWith(".read") || next.key === "steps.05")) {
-      glint = next.key === "steps.05" ? GATE : READ_GLINT;
-      glintAt = start + ms;
-    }
+  const startLog = (next: string, prev: string) => {
+    forgeStats.transition = { key: next, from: prev, frames: 0, minForm: 1, maxBreath: 0, maxTwist: 0, maxScale: 0 };
   };
 
   const frame = (f: Frame): boolean => {
     if (!canvas || document.hidden) return false;
     if (f.spans.length === 0) return true;
     if (built !== f.spans) {
-      // the poses depend on the section order only; rebuild after a layout (same keys)
+      // the rests depend on the section order only; rebuild after a layout (same keys)
       built = f.spans;
-      states = buildStates(f.spans, narrow);
-      if (cur) cur = states.get(cur.key) ?? cur;
+      rests = buildRests(f.spans, narrow);
+      beatFrom = null;
     }
-    // the hero's form ends on its own clock
-    if (cur?.key === "hero.form" && f.now - start >= FORM_MS) formDone = true;
-    // the flare starts when 05 has arrived (and is forgotten when the reader leaves 05)
-    if (stepK !== 5) flareAt = 0;
-    if (cur?.key === "steps.05" && !flareAt && f.now - start >= ms) flareAt = f.now;
-    const key = targetOf(f);
-    if (!cur || cur.key !== key) {
-      const next = states.get(key);
-      // first frame away from the top (a restored position): start in place, no transition from the lake
-      if (next) {
-        if (!cur && key !== "hero.form") {
-          cur = next;
-          formDone = true;
-          path = null;
-          from = to = next.pose;
-          start = f.now;
-          ms = 1;
-          forgeStats.state = key;
-        } else go(next, f.now);
+    // a beat switch starts from the beat value on screen
+    if (beatK !== beatTo && beats().length) {
+      const from = beatValue(f.now).u;
+      const to = beats()[beatK - 1]!;
+      beatMs = Math.abs((to.u_form as number) - (from.u_form as number)) > 0.3 ? BEAT_FORM_MS : BEAT_MS;
+      beatFrom = from;
+      beatTo = beatK;
+      beatStart = f.now;
+      // refine lands with a glint (the block shines)
+      if (beatTo === 3) {
+        glint = READ_GLINT;
+        glintAt = f.now + beatMs;
       }
     }
-    const v = liveAt(f.now);
-    forgeStats.moving = v.moving;
-    forgeStats.breath = v.w;
-    forgeStats.offsets = v.b;
-    for (const k of SNAPSHOT) forgeStats.u[k] = v.u[k] as number;
-    if (v.moving) {
+    const tg = targetOf(f);
+    if (tg.key !== key) {
+      const prev = key;
+      key = tg.key;
+      forgeStats.state = key;
+      if (prev) startLog(key, prev);
+      // a rest lands after a hand-over: a glint when it has settled
+      if (prev.includes(">") && !tg.handover) {
+        glint = READ_GLINT;
+        glintAt = f.now + SETTLE_MS / 2;
+      }
+    }
+    forgeStats.erupt = tg.e;
+    const target = { ...tg.u, u_shade: Math.max(MIN_SHADE, tg.u.u_shade as number), u_autoSpin: 0 };
+    const settling = settle(target, follow(f.dt, SETTLE_MS / 3000));
+    const moving = settling || tg.handover || tg.t < 1;
+    breathW += ((moving ? 0 : 1) - breathW) * follow(f.dt, (moving ? BREATH_OUT_MS : BREATH_FADE_MS) / 3000);
+    if (breathW > 0.999) breathW = 1;
+    if (breathW < 0.001) breathW = 0;
+    const b = breath(f.now / 1000, breathW);
+    const u = applyLife(drawn!, {
+      t: tg.t,
+      sweep: tg.t < 1,
+      reform: tg.handover,
+      targetForm: tg.u.u_form as number,
+      s: f.now / 1000,
+      w: breathW,
+      breath: b,
+      mood: moodOf(tg.section),
+      glint,
+      glintLevel: glint ? glintLevel(glint, f.now - glintAt) : 0,
+    });
+    forgeStats.moving = moving;
+    forgeStats.settled = !settling;
+    forgeStats.breath = breathW;
+    forgeStats.offsets = b;
+    for (const k of SNAPSHOT) forgeStats.u[k] = u[k] as number;
+    if (moving) {
       const tr = forgeStats.transition;
       tr.frames++;
-      tr.minForm = Math.min(tr.minForm, v.u.u_form as number);
-      tr.maxBreath = Math.max(tr.maxBreath, v.w);
-      tr.maxTwist = Math.max(tr.maxTwist, v.u.u_damTwist as number);
+      tr.minForm = Math.min(tr.minForm, u.u_form as number);
+      tr.maxBreath = Math.max(tr.maxBreath, breathW);
+      tr.maxTwist = Math.max(tr.maxTwist, u.u_damTwist as number);
+      tr.maxScale = Math.max(tr.maxScale, u.u_scale as number);
     }
-    const busy = f.busy || glideActive() || v.moving;
+    const busy = f.busy || glideActive() || moving;
     if (busy) lastBusy = f.now;
     const active = f.now - lastBusy < ACTIVE_LINGER_MS;
     const due = force || (active && !narrow) || f.now - lastDraw >= 1000 / (narrow ? NARROW_FPS : IDLE_FPS) - 4;
@@ -328,18 +335,18 @@ export function initForge(opts: { narrow?: boolean } = {}): { dispose(): void } 
         // drain the queue first (earlier frames' work), then time this frame's draw alone
         canvas.finish();
         const t0 = performance.now();
-        canvas.draw(v.u, time, mouse);
+        canvas.draw(u, time, mouse);
         canvas.finish();
         if (res.report(performance.now() - t0)) {
           size();
-          canvas.draw(v.u, time, mouse);
+          canvas.draw(u, time, mouse);
         }
         forgeStats.cost = res.cost;
-      } else canvas.draw(v.u, time, mouse);
+      } else canvas.draw(u, time, mouse);
       forgeStats.draws++;
       if (!("forge" in html.dataset)) {
         html.dataset.forge = "";
-        // the background fades in on its first frame (life.ts CANVAS_FADE_MS)
+        // the background fades in on its first frame (life.ts CANVAS_FADE_MS): the hero's blobs fade in
         void canvas.el.offsetWidth;
         canvas.el.style.transition = `opacity ${CANVAS_FADE_MS}ms ease-out`;
         canvas.el.style.opacity = "1";
@@ -363,9 +370,19 @@ export function initForge(opts: { narrow?: boolean } = {}): { dispose(): void } 
   const onPointer = (e: PointerEvent) => {
     if (e.pointerType !== "touch") mouse = { x: e.clientX, y: e.clientY };
   };
+  // the gate: when its FAIL lamp lands, a light sweeps the block
+  const onLamp = (e: Event) => {
+    const el = e.target as Element;
+    if (!(e as CustomEvent<LampEventDetail>).detail?.on || el.getAttribute("data-lamp") !== "fail" || !el.closest(".sec-gate")) return;
+    glint = GATE;
+    glintAt = performance.now();
+    requestFrame();
+  };
   document.addEventListener("visibilitychange", onVisible);
   window.addEventListener("pointermove", onPointer, { passive: true });
+  document.addEventListener("lamp", onLamp);
   forgeStats.running = true;
   forgeStats.narrow = narrow;
   return { dispose };
 }
+

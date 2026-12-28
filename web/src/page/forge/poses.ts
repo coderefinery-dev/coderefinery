@@ -1,14 +1,27 @@
 import raw from "../../gl/poses.json";
 
 /**
- * Shader poses (copy of designs/exports/v4/poses.json, synced by scripts/sync-forge.mjs). A pose is a full set of
- * the shader's uniforms: `base` plus the named overrides. Colours ("#rrggbb") become [r, g, b] in 0..1.
+ * Shader poses (web/src/gl/poses.json, the source). A pose is a full set of the
+ * shader's uniforms: `base` plus the named overrides. Colours ("#rrggbb") become [r, g, b] in 0..1.
+ *
+ * v5: one rest pose per section (u_scale 0.72, heat 0.8, spread 0.9, the heat centre and the metal in the section's
+ * clean area) and three for the walkthrough's beats; `transition` holds the eruption between sections.
  */
 export type Vec3 = [number, number, number];
 export type Uniforms = Record<string, number | Vec3>;
 type RawPose = Record<string, number | string>;
 
-const data = raw as unknown as { base: RawPose; poses: Record<string, RawPose>; shapes?: Record<string, RawPose> };
+interface Eruption {
+  u_scale: number;
+  u_heat: number;
+  u_spread: number;
+}
+interface RawData {
+  base: RawPose;
+  poses: Record<string, RawPose>;
+  transition: { peak: Eruption; minorPeak: Eruption; mid: { u_heatX: number; u_heatY: number }; handovers: { from: string; to: string; kind: "major" | "minor" }[] };
+}
+const data = raw as unknown as RawData;
 
 export const hex = (c: string): Vec3 => {
   const n = parseInt(c.replace("#", ""), 16);
@@ -19,15 +32,11 @@ const parse = (p: RawPose): Uniforms => Object.fromEntries(Object.entries(p).map
 
 const BASE = parse(data.base);
 
-/** base + the named poses' overrides (later names win) + extra overrides. Unknown names throw. */
-export function pose(names: string | readonly string[], extra: RawPose = {}): Uniforms {
-  const out: Uniforms = { ...BASE };
-  for (const name of typeof names === "string" ? [names] : names) {
-    const o = data.poses[name];
-    if (!o) throw new Error(`forge: unknown pose "${name}" (poses.json has ${Object.keys(data.poses).join(", ")})`);
-    Object.assign(out, parse(o));
-  }
-  return Object.assign(out, parse(extra));
+/** base + the named pose's overrides + extra overrides. Unknown names throw. */
+export function pose(name: string, extra: RawPose = {}): Uniforms {
+  const o = data.poses[name];
+  if (!o) throw new Error(`forge: unknown pose "${name}" (poses.json has ${Object.keys(data.poses).join(", ")})`);
+  return Object.assign({ ...BASE }, parse(o), parse(extra));
 }
 
 /** Linear blend of two poses (colours per channel). Keys missing in b keep a's value. */
@@ -38,87 +47,38 @@ export function mix(a: Uniforms, b: Uniforms, t: number): Uniforms {
   for (const k in a) {
     const x = a[k]!;
     const y = b[k] ?? x;
-    out[k] = typeof x === "number" ? x + ((y as number) - x) * t : [0, 1, 2].map((i) => x[i]! + ((y as Vec3)[i]! - x[i]!) * t) as Vec3;
+    out[k] = typeof x === "number" ? x + ((y as number) - x) * t : ([0, 1, 2].map((i) => x[i]! + ((y as Vec3)[i]! - x[i]!) * t) as Vec3);
   }
   return out;
 }
 
-// ---- per-section arrive / read poses (sections without their own card reuse section.arrive / section.read)
-const DAM_GATE = { u_dam: 1, u_damLayers: 32, u_damTwist: 1.8 };
-const FURNACE = { u_steel: "#110B09" };
+/** the walkthrough's beats, in order (poses.json walkthrough.<beat>) */
+export const BEAT_POSES = ["walkthrough.measure", "walkthrough.assay", "walkthrough.refine"] as const;
 
-interface Shape {
-  u_blockW?: number;
-  u_blockH?: number;
-}
-/** a section's block proportions (poses.json `shapes`): u_blockW / u_blockH, either may be absent */
-export const shapeOf = (key: string): Shape => {
-  const s = data.shapes?.[key];
-  return s && typeof s === "object" ? (s as Shape) : {};
-};
-/** the section's shape on a pose: the width always, the size (u_blockH) on read poses only */
-const shaped = (u: Uniforms, key: string, read: boolean): Uniforms => {
-  const s = shapeOf(key);
-  const out = { ...u };
-  if (s.u_blockW !== undefined) out.u_blockW = s.u_blockW;
-  if (read && s.u_blockH !== undefined) out.u_blockH = s.u_blockH;
-  return out;
-};
-
-export interface SectionPoses {
-  arrive: Uniforms;
-  read: Uniforms;
+/** a section's rest poses: one, or the walkthrough's three beats */
+export function restPoses(key: string): Uniforms[] {
+  return key === "walkthrough" ? BEAT_POSES.map((b) => pose(b)) : [pose(key)];
 }
 
 /**
- * Arrive / read poses of a section. The hero, inspection and answer are liquid (hero.blobs, liquid.<key>: the block
- * forms in steps 03); inspection / impact / legacy carry u_steel #110B09 (their furnace grounds); after the steps
- * block Damascus stays at the gate values; release is the bookend (one pose, the block).
- * The hero and steps have their own: heroForm(t) / steps.0k. Each section carries its shape (shapeOf).
+ * The eruption of a hand-over from `from` to `to` (poses.json `transition`): the peak u_scale / heat / spread. Major
+ * hand-overs peak at 1.7, the others at 1.2.
  */
-export function sectionPoses(key: string, afterSteps: boolean): SectionPoses {
-  const p = rawSectionPoses(key, afterSteps);
-  return { arrive: shaped(p.arrive, key, false), read: shaped(p.read, key, true) };
+export function eruptionOf(from: string, to: string): Eruption & { kind: "major" | "minor" } {
+  const h = data.transition.handovers.find((x) => (x.from === from && x.to === to) || (x.from === to && x.to === from));
+  const kind = h?.kind ?? "minor";
+  return { ...(kind === "major" ? data.transition.peak : data.transition.minorPeak), kind };
 }
 
-function rawSectionPoses(key: string, afterSteps: boolean): SectionPoses {
-  const dam = afterSteps ? DAM_GATE : {};
-  switch (key) {
-    case "hero":
-      return { arrive: pose("hero.blobs"), read: pose("hero.blobs") };
-    case "inspection":
-      return { arrive: pose(["section.arrive", "liquid.inspection"], FURNACE), read: pose(["inspection.read", "liquid.inspection"]) };
-    case "answer":
-      return { arrive: pose(["section.arrive", "liquid.answer"]), read: pose(["section.read", "liquid.answer"]) };
-    case "impact":
-      return { arrive: pose("section.arrive", { ...FURNACE, ...DAM_GATE }), read: pose("impact.read") };
-    case "legacy":
-      return { arrive: pose("section.arrive", { ...FURNACE, ...dam }), read: pose("section.read", { ...FURNACE, ...dam }) };
-    case "release":
-      return { arrive: pose("release"), read: pose("release") };
-    default:
-      return { arrive: pose("section.arrive", dam), read: pose("section.read", dam) };
-  }
-}
-
-/** steps.01 ... steps.05, in the steps' shape (its width; each step keeps its own size, and its own width if it has one) */
-export function stepPose(k: number): Uniforms {
-  const name = `steps.0${k}`;
-  const own = data.poses[name]?.u_blockW;
-  const u = shaped(pose(name), "steps", false);
-  return typeof own === "number" ? { ...u, u_blockW: own } : u;
-}
-
-const HERO = [pose("hero.top"), pose("hero.blobs")] as const;
-/** the hero's pour: t 0..1 = lake (hero.top) -> floating molten blobs (hero.blobs); it never forms the block */
-export const heroForm = (t: number): Uniforms => mix(HERO[0], HERO[1], t);
+/** the heat centre's mid point during a hand-over (it glides old clean area -> MID -> new clean area) */
+export const MID = data.transition.mid;
 
 /**
  * The narrow page (phones, tablets; src/page/mode.ts). Liquid only: a pose whose metal is solid (u_form at or above
  * NARROW_SOLID) becomes molten blobs at NARROW_FORM, so the block is never raymarched; liquid poses keep their own
- * form (the hero's pour, inspection, answer, steps 01-02). Copy spans the whole width of a portrait screen, so the
- * metal sinks to the bottom edge (u_blockY at least NARROW_Y, at most NARROW_H tall) and the lava's heat is parked
- * off the bottom-right corner and kept dim (NARROW_HEAT). Colours, light, spin and Damascus stay the section's.
+ * form (hero, why, walkthrough measure). Copy spans the whole width of a portrait screen, so the metal sinks to the
+ * bottom edge (u_blockY at least NARROW_Y, at most NARROW_H tall) and the lava's heat is parked off the bottom-right
+ * corner and kept dim (NARROW_HEAT). Colours, light, spin and Damascus stay the section's. No eruption (states.ts).
  */
 export const NARROW_SOLID = 0.7;
 export const NARROW_FORM = 0.5;

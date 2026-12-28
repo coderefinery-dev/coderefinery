@@ -10,34 +10,39 @@
   --ingot: #3ddc84;
   --slag: #ff4d4d;
   --link: #5cb2ff;
-  /* grounds used by whole sections */
-  --furnace: #110b09; /* impact; the forge's u_steel for inspection, impact, legacy */
-  --fslab: #191210; /* inspection, legacy grounds; panels on furnace */
-  --night: #07080a;
-  /* v4 roles (spec Q8GK0x): new roles only, the palette stays locked */
-  --tint-molten: #ff6a1a24; /* Highlight ground */
-  --tint-ingot: #3ddc8414; /* pass result ground, diff added lines */
-  --code-symbol: #7cb8ff; /* npx, function chips, UNIT */
-  --code-value: #8fd9a8; /* package names, file paths in code */
-  --level-integration: #ffc95c; /* INTEGRATION chip, ids/dates in code */
-  --level-e2e: #c9a0ff; /* E2E chip only */
+  /* v5 roles (tests/visual/design/README.md "Components"): the values the v5 frames use, the palette stays as it is */
+  --hair: #24262b; /* hairlines: nav / footer rules, figure rules, idle rail steps, terminal and command box outlines */
+  --term: #0e0f12; /* terminal and quiet command box fill */
+  --fail: #ff5a4e; /* survivors, FAIL rows, hot figures */
+  --fail-glow: #ff5a4e55; /* the hot figures' glow */
+  --pass: #7ee0a1; /* PASS rows, fix lines, the install command */
+  --bar: #3a3d45; /* the full CI run bar */
   /* lamp glow */
   --molten-glow: #ff6a1abb;
 
-  /* families */
-  --f-title: "Chakra Petch", system-ui, sans-serif;
-  --f-text: "Victor Mono", system-ui, sans-serif;
-  --f-num: "Martian Mono", system-ui, sans-serif;
-  --f-code: "Courier Prime", system-ui, sans-serif;
-  --f-logo: "Azeret Mono", system-ui, sans-serif;
+  /* families (docs/branding.md, DL-034): Bitter headings, Geist Mono text / labels / code, Geist support content,
+     Martian Mono figures; Azeret Mono is the logo's only */
+  --f-title: "Bitter", Georgia, serif;
+  --f-text: "Geist Mono", ui-monospace, monospace;
+  --f-code: var(--f-text);
+  --f-note: "Geist", system-ui, sans-serif;
+  --f-num: "Martian Mono", ui-monospace, monospace;
+  --f-logo: "Azeret Mono", ui-monospace, monospace;
 
-  /* layout, read from the reference frames */
-  --frame-w: 1440px;
-  --frame-h: 900px;
-  --gutter: 64px; /* frame padding left/right */
-  --content-w: 1312px; /* 1440 - 2 * gutter */
-  --topbar-pad: 24px;
-  --topbar-gap: 32px;
-  --reading-gap: 72px;
-  --actions-gap: 16px;
+  /* type roles (branding "Typography: roles"; v5 README "Type roles"). Line heights in whole px: Pen rounds each line
+     box (16 x 1.6 = 25.6 -> 26). Narrow pages (page.css) swap in the phone floors. */
+  --t-display: 700 68px/71px var(--f-title);
+  --t-h2: 700 44px/48px var(--f-title);
+  --t-h3: 600 28px/34px var(--f-title);
+  --t-h4: 600 20px/26px var(--f-title);
+  --t-figure-xl: 400 56px/56px var(--f-num);
+  --t-figure: 400 28px/31px var(--f-num);
+  --t-bar: 400 12px/14px var(--f-num);
+  --t-lead: 400 18px/29px var(--f-text);
+  --t-body: 400 16px/26px var(--f-text);
+  --t-label: 500 13px/18px var(--f-text);
+  --t-code: 400 16px/24px var(--f-code);
+  --t-term: 400 14px/21px var(--f-code);
+  --t-note: 400 16px/25px var(--f-note);
+  --t-small: 400 13px/20px var(--f-note);
 }

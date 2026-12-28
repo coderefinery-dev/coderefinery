@@ -6,6 +6,8 @@ import { ABSORB_AFTER_MS, AUTO_EASE, AUTO_MS, CONTENT_END, ENTER_END, FOCUS_QUIE
 /**
  * The glide: the auto-scroll across a section's content phase (src/page/tracks.ts).
  *
+ * - Hero: the page opens at the hero's 0.7 and the hero has no hold, so the first scroll down glides straight to the
+ *   next section's 0.7, and scrolling up from that section's start glides back to the top.
  * - Down: when the reader's scroll crosses a section's 0.2, the page glides to its 0.7 (AUTO_MS, ease-in-out, custom
  *   rAF writing scrollTop). Up: crossing 0.7 upward glides back to 0.2. A crossing counts only when the reader moved
  *   the page (wheel, touch, scroll keys) within INPUT_FRESH_MS, never after a focus move, a scrollbar drag, a
@@ -15,7 +17,7 @@ import { ABSORB_AFTER_MS, AUTO_EASE, AUTO_MS, CONTENT_END, ENTER_END, FOCUS_QUIE
  *   The wheel stream that started it (a fling's momentum) is absorbed (preventDefault) until it pauses, and after the
  *   landing for at most ABSORB_AFTER_MS.
  * - Load: no glide; a restored position inside a content phase goes to the nearest of its 0.2 / 0.7 instead.
- * - Step snap (steps' hold): when the reader's scroll settles between a hold's snap points, a short glide (SNAP_MS)
+ * - Beat snap (the walkthrough's hold): when the reader's scroll settles between a hold's snap points, a short glide (SNAP_MS)
  *   to the next point in the direction of the last move (tracks.ts explains why not CSS snap). Same cancel rules.
  */
 interface Glide {
@@ -23,7 +25,7 @@ interface Glide {
   to: number;
   start: number;
   ms: number;
-  /** content: across a content phase; snap: to a step's snap point */
+  /** content: across a content phase; snap: to a beat's snap point */
   kind: "content" | "snap";
   dir: 1 | -1;
   key: string;
@@ -38,7 +40,7 @@ let dragging = false;
 let absorb = false;
 let landedAt = -Infinity;
 let prevY = Number.NaN;
-/** the reader's last move: when, which way, and whether it may end in a step snap */
+/** the reader's last move: when, which way, and whether it may end in a beat snap */
 let movedAt = 0;
 let moveDir: 1 | -1 = 1;
 let snapPending = false;
@@ -58,7 +60,8 @@ function cancel() {
 }
 
 function start(s: SectionSpan, dir: 1 | -1, now: number) {
-  const to = Math.round(trackY(s.stops, dir > 0 ? CONTENT_END : ENTER_END));
+  // up into the hero: back to the top of the page (its 0.7, scroll 0)
+  const to = Math.max(0, Math.round(trackY(s.stops, dir > 0 || s.index === 0 ? CONTENT_END : ENTER_END)));
   glide = { from: window.scrollY, to, start: now, ms: AUTO_MS, kind: "content", dir, key: s.key };
   absorb = now - lastWheel < WHEEL_GAP_MS;
   snapPending = false;
@@ -69,6 +72,14 @@ function start(s: SectionSpan, dir: 1 | -1, now: number) {
 
 /** a crossing of a section's 0.2 (down) or 0.7 (up) between two frames, landing inside its content phase */
 function crossing(a: number, b: number): { s: SectionSpan; dir: 1 | -1 } | null {
+  const [hero, next] = timeline.spans;
+  if (hero && next && hero.stops.y70 <= 0) {
+    const top = next.stops.y20;
+    // the hero has no long hold: the first move down from it glides straight into the next section's content,
+    // and a move up from the next section's start glides back to the top
+    if (b > a && a < top - 1 && b < next.stops.y70 - 1) return { s: next, dir: 1 };
+    if (b < a && a <= top + 1 && b < top - 1 && b > 0) return { s: hero, dir: -1 };
+  }
   for (const s of timeline.spans) {
     const y20 = s.stops.y20;
     const y70 = s.stops.y70;
@@ -83,7 +94,7 @@ function crossing(a: number, b: number): { s: SectionSpan; dir: 1 | -1 } | null 
 function snapTarget(y: number): { s: SectionSpan; to: number } | null {
   for (const s of timeline.spans) {
     const pts = s.snaps;
-    // the whole hold: from its start the next point down is step 01's centre; past the last point nothing
+    // the whole hold: from its start the next point down is beat 1's centre; past the last point nothing
     if (pts.length === 0 || y < s.stops.y70 || y > s.stops.y90) continue;
     if (pts.some((p) => Math.abs(p - y) <= 1)) return null;
     const to = moveDir > 0 ? pts.find((p) => p > y) : [...pts].reverse().find((p) => p < y);

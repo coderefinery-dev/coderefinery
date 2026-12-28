@@ -1,0 +1,18 @@
+/* time (Pen Kyuhw): two columns, two figures, the CI bars */
+.sec-time .time__cols { display: flex; gap: 40px; }
+.sec-time .time__col { display: flex; flex-direction: column; flex: 1 1 0; gap: 10px; min-width: 0; }
+.sec-time .time__bars { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
+.sec-time .time__bar-row { display: flex; align-items: center; gap: 14px; }
+.sec-time .time__bar { display: block; flex-shrink: 0; height: 14px; }
+.sec-time .time__bar--full { background: var(--bar); }
+.sec-time .time__bar--change { background: var(--molten); }
+.sec-time .time__bar-label { font: var(--t-bar); color: var(--ash); white-space: nowrap; }
+
+/* narrow page: the columns stack (side by side from 600 px); the full bar spans the column, its label under it */
+html[data-narrow] .sec-time .time__cols { flex-direction: column; gap: 24px; }
+html[data-narrow] .sec-time .time__bar-row { flex-wrap: wrap; row-gap: 6px; }
+html[data-narrow] .sec-time .time__bar--full { width: 100% !important; }
+html[data-narrow] .sec-time .time__bar--change { max-width: 100%; }
+@media (min-width: 600px) {
+  html[data-narrow] .sec-time .time__cols { flex-direction: row; }
+}

@@ -2,8 +2,8 @@ import { publish, type SectionSpan } from "./timeline";
 import type { Fit } from "./fit";
 
 /**
- * The one shared requestAnimationFrame loop of the live page. The glide (auto-scroll), the tracks, reveal, the steps /
- * impact stages and the forge register a frame function; the loop runs while the page scrolls, the layout changed,
+ * The one shared requestAnimationFrame loop of the live page. The glide (auto-scroll), the tracks, reveal, the
+ * walkthrough stage, the time bars and the forge register a frame function; the loop runs while the page scrolls, the layout changed,
  * or a participant asks for another frame (returns true). The forge is an "ambient" participant: it keeps the loop
  * alive (the shader is always animated) but does not count as movement (`Frame.busy`).
  * Order: before-frame hooks (the glide writes this frame's scroll position), publish, then frame functions in

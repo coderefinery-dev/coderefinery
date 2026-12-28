@@ -13,17 +13,21 @@ import { cubicBezier } from "../motion/ease";
  *   start to show (MAIN_FROM -> 0.2).
  * - CONTENT (0.2 -> 0.7): crossing 0.2 going down auto-scrolls to 0.7 (AUTO_MS, AUTO_EASE); the reveal stagger is mapped
  *   onto this phase, so the items come in during the glide, driven by the scroll position. At 0.7 everything is in.
- * - HOLD (0.7 -> 0.9): nothing moves. A section may make it longer (SectionDef.hold.length: steps, impact) and scrub
- *   its own story across it.
+ * - HOLD (0.7 -> 0.9): nothing moves. A section may make it longer (SectionDef.hold.length: the walkthrough) and
+ *   scrub its own story across it.
  * - LEAVE (0.9 -> 1): the content fades out and rises LEAVE_RISE px while the next section slides in over it: the next
  *   section's 0 is this one's 0.9.
- * Going up mirrors it: crossing 0.7 upward auto-scrolls back to 0.2. The hero starts at 0.7 (its scroll 0); the last
- * section ends at its 0.9 (the page has nothing after it to leave for).
+ * Going up mirrors it: crossing 0.7 upward auto-scrolls back to 0.2. The hero starts at 0.7 (its scroll 0) and has no
+ * hold: the first move down glides straight to the next section's 0.7. The last section ends at its 0.9.
  *
- * TRACK 1 · SHADER. Always animated (u_time runs while the tab is visible: IDLE_FPS when nothing moves, full rate
- * while scrolling / gliding / in a transition). Its pose moves between STATES at the scroll points: crossing a
- * section's 0 starts a clocked transition to its arrive pose (ARRIVE_MS), its 0.7 to its read pose (READ_MS); steps
- * switches per step (STEP_MS). Interruptible: a new target starts from the current values.
+ * TRACK 1 · SHADER (src/page/forge/states.ts). Always animated (u_time runs while the tab is visible: IDLE_FPS when
+ * nothing moves, full rate while scrolling / gliding / settling). Each section has a rest pose (u_scale 0.72); the
+ * hand-over between two sections (the leaving one's 0.9 -> 1 plus the next one's 0 -> 0.2, one viewport of scroll)
+ * is scrubbed by the scroll: the pose blends from one rest to the next and the forge ERUPTS, u_scale 0.72 -> the peak
+ * (poses.json transition: 1.7 major, 1.2 minor) -> 0.72, ease-in-out, peak at the leaving section's 1, heat to 1 and
+ * spread to 1.4, the heat centre gliding between the clean areas. What is drawn follows the scrubbed value with a
+ * time constant of SETTLE_MS / 3, so it settles about SETTLE_MS after the scroll stops. Inside the walkthrough the
+ * beats switch on a clock at rest scale (BEAT_MS, BEAT_FORM_MS), never erupting.
  */
 
 /** phase boundaries of P */
@@ -52,31 +56,25 @@ export const WHEEL_GAP_MS = 200;
  *  so a reader who keeps rolling is never held at the landing) */
 export const ABSORB_AFTER_MS = 500;
 /**
- * Step snap (a hold with snap points: steps). CSS proximity snapping traps small wheel steps between points 0.8 vh
+ * Beat snap (a hold with snap points: the walkthrough). CSS proximity snapping traps small wheel steps between points 0.8 vh
  * apart (every notch snaps back), so the page snaps itself: when the reader's scroll inside the snap range settles
  * (no scroll for SNAP_IDLE_MS), it glides (SNAP_MS) to the next snap point in the direction of the last move. Never
- * back to where they came from, so every gesture moves one step and nothing traps.
+ * back to where they came from, so every gesture moves one beat and nothing traps.
  */
 export const SNAP_IDLE_MS = 150;
 export const SNAP_MS = 450;
 /** after a focus move, scrolling never starts a glide for this long */
 export const FOCUS_QUIET_MS = 500;
 
-/** shader transitions, ms (ease-in-out) */
-export const ARRIVE_MS = 900;
-export const READ_MS = 600;
-export const STEP_MS = 400;
-/** a step that forms the block (steps 02 -> 03) or melts it back takes this long instead of STEP_MS */
-export const STEP_FORM_MS = 900;
-/** hero: the liquid pours in on its own clock at load (u_form 0 -> the blobs; it never forms the block) */
-export const FORM_MS = 2400;
-/** steps 05: the glow holds the flare this long after arriving, then rests (FLARE_REST over STEP_MS) */
-export const FLARE_HOLD_MS = 600;
-export const FLARE_REST = 1.0;
-/** spin accumulated per state change (the block turns forward with every state; backwards only on the way back) */
+/** the forge settles this long after the scroll stops (follower time constant SETTLE_MS / 3: 95 % at SETTLE_MS) */
+export const SETTLE_MS = 900;
+/** walkthrough beats: the pose switches on a clock (ease-in-out); a beat that forms the block takes BEAT_FORM_MS */
+export const BEAT_MS = 400;
+export const BEAT_FORM_MS = 900;
+/** spin added per section boundary on top of each pose's own spin (the block turns forward along the page, backwards
+ *  only on the way back), and per walkthrough beat; the close rounds up to the hero's framing plus at least one turn */
 export const SPIN_ARRIVE = 120;
-export const SPIN_READ = 30;
-export const SPIN_STEP = 25;
+export const SPIN_BEAT = 25;
 /** frame rate of the shader when nothing else moves (it never stops while the tab is visible) */
 export const IDLE_FPS = 30;
 /** the narrow page (phones, tablets): the shader never draws faster than this, scrolling or not */

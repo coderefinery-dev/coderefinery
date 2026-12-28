@@ -1,0 +1,3 @@
+/* gate (Pen xWPqD): the ratchet sits in the text column at its own width */
+.sec-gate .gate__ratchet { align-self: flex-start; }
+html[data-narrow] .sec-gate .gate__ratchet { align-self: stretch; }

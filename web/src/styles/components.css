@@ -1,49 +1,96 @@
+/*
+ * Shared pieces of the v5 sections (tests/visual/design/README.md "Grid", "Type roles", "Components"). Each section's
+ * own file (src/styles/sections/<key>.css) only places them.
+ */
+
+/* ---- Ligatures: off in Geist Mono and Martian Mono text, so >= and -> read literally (the Pen draws them as single
+   glyphs). Bitter headings and the logo keep their own. The id beats every role rule's `font` shorthand (which
+   resets font-variant-ligatures). ---- */
+:is(#page, #frame) * { font-variant-ligatures: none; }
+:is(#page, #frame) :is(.t-display, .t-h2, .t-h3, .logo, .logo *) { font-variant-ligatures: normal; }
+
+/* ---- Type roles: one class per role (tokens.css), its colour by default ---- */
+.t-display { font: var(--t-display); color: var(--chalk); }
+.t-h2 { font: var(--t-h2); color: var(--chalk); }
+.t-h3 { font: var(--t-h3); color: var(--chalk); }
+.t-lead { font: var(--t-lead); color: var(--chalk); }
+.t-body { font: var(--t-body); color: var(--chalk); }
+.t-code { font: var(--t-code); color: var(--chalk); white-space: pre; }
+.t-label { font: var(--t-label); color: var(--ash); white-space: nowrap; }
+.t-label--molten { color: var(--molten); }
+.t-note { font: var(--t-note); color: var(--ash); }
+.t-small { font: var(--t-small); color: var(--ash); }
+
+/* ---- Section grid: the 1440 x 900 stage, 80 margins, a 760 text column and the free column (920-1360) ---- */
+.sec { position: relative; display: flex; flex-direction: column; width: 1440px; height: 900px; background: var(--coke); }
+.grid { display: flex; flex: 1 1 0; gap: 80px; min-height: 0; padding: 72px 80px 64px; }
+.col-text { display: flex; flex-direction: column; flex-shrink: 0; gap: 28px; width: 760px; }
+.col-free { display: flex; flex-direction: column; flex: 1 1 0; gap: 10px; min-width: 0; }
+/* the area the section leaves clean for the forge (never under text) */
+.col-free__forge { flex: 1 1 0; }
+.w-700 { width: 700px; }
+.w-640 { width: 640px; }
+
 /* ---- Logo ---- */
 .logo { display: inline-flex; align-items: center; gap: 1px; font-family: var(--f-logo); font-weight: 700; font-size: 22px; line-height: 28px; letter-spacing: -0.95px; white-space: nowrap; }
 .logo__code { color: var(--chalk); }
 .logo__refinery { color: var(--molten); }
 .logo__cursor { width: 10px; height: 19px; background: var(--molten); flex-shrink: 0; }
 
-/* ---- Reading (the article: tag, figure, label, source). Item of a reveal group: each part reveals in its own slice of the item's --p ---- */
-.reading { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; --reading-c: var(--ember); }
-.reading[data-tone="slag"] { --reading-c: var(--slag); }
-.reading[data-tone="ingot"] { --reading-c: var(--ingot); }
-.reading[data-rv] { opacity: 1; translate: none; }
-.reading > * { --q: clamp(0, calc((var(--p, 1) - var(--a, 0)) / 0.3), 1); opacity: var(--q); translate: 0 calc((1 - var(--q)) * 12px); margin: 0; }
-.reading__figure { --a: 0.25; }
-.reading__label { --a: 0.5; }
-.reading__source { --a: 0.65; }
-.reading__tag { display: flex; align-items: center; gap: 10px; font-family: var(--f-text); font-weight: 400; font-size: 12px; color: var(--reading-c); }
-.reading__mark { flex-shrink: 0; width: 6px; height: 6px; background: var(--reading-c); }
-.reading__figure { font-family: var(--f-num); font-weight: 400; font-size: 52px; letter-spacing: -2px; line-height: normal; color: var(--chalk); white-space: nowrap; }
-.reading__figure[data-hot] { color: var(--slag); }
-/* the glow of a live figure comes on after its count has landed (the lamp switches on when the item has revealed) */
-.reading__figure[data-hot]:not([data-lamp-wait]), .reading__figure[data-hot][data-on] { filter: drop-shadow(0 0 14px #ff4d4d55); transition: filter 300ms ease-out 900ms; }
-.reading__label { font-family: var(--f-text); font-weight: 400; font-size: 15px; line-height: 21px; color: var(--chalk); }
-.reading__source { display: flex; margin-top: -2px; font-size: 12px; }
+/* ---- Site bar: the hero's nav (hairline under it) and the close's footer (hairline over it) ---- */
+.bar { position: relative; display: flex; align-items: center; gap: 28px; flex-shrink: 0; padding: 24px 80px; }
+.bar--footer { padding: 22px 80px; }
+.bar__spacer { flex: 1 1 0; }
+.bar__nav { display: flex; gap: 28px; }
+.bar__link:hover { color: var(--chalk); }
+
+/* ---- Primary button (molten fill, coke label): a lamp, ash until it has entered (README "Primary button") ---- */
+.btn { display: inline-flex; flex-shrink: 0; padding: 14px 22px; background: var(--lamp-c, var(--molten)); color: var(--coke); font: var(--t-label); white-space: nowrap; }
+.btn:hover { background: var(--chalk); }
+.actions { display: flex; align-items: center; gap: 14px; }
+
+/* ---- Quiet command box: the install command in ingot, click copies ---- */
+.cmd { position: relative; display: inline-flex; flex-shrink: 0; padding: 13px 16px; background: var(--term); box-shadow: var(--hairline-box); font: var(--t-code); color: var(--pass); white-space: pre; text-align: left; cursor: copy; }
+.cmd__text { font: inherit; }
+.cmd__copied { position: absolute; left: calc(100% + 12px); top: 50%; translate: 0 -50%; font: var(--t-label); color: var(--chalk); white-space: nowrap; }
+.cmd__copied:empty { display: none; }
+
+/* ---- Terminal: proof in the free column (README "Terminal"); lines are lamps (ash until lit, then their tone) ---- */
+.term-fig { display: flex; flex-direction: column; gap: 10px; margin: 0; min-width: 0; }
+.term { display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; background: var(--term); box-shadow: var(--hairline-box); }
+.term .term__line { --lamp-tone: var(--chalk); width: fit-content; min-height: 21px; font: var(--t-term); color: var(--lamp-c); white-space: pre; }
+.term .term__line[data-tone="ash"] { --lamp-tone: var(--ash); }
+.term .term__line[data-tone="fail"] { --lamp-tone: var(--fail); }
+.term .term__line[data-tone="pass"] { --lamp-tone: var(--pass); }
+/* the hero's terminal types once: each line is clipped to its typed characters (the text stays in the DOM) */
+.term .term__line[data-typing] { clip-path: inset(0 calc((1 - var(--t, 1)) * 100%) 0 0); }
+.term__cap { font: var(--t-small); color: var(--ash); white-space: nowrap; }
+
+/* ---- Figure: hairline on top, the figure, its desc and the source (README "Figure") ---- */
+.figs { display: flex; gap: 40px; }
+.fig { position: relative; display: flex; flex-direction: column; flex: 1 1 0; gap: 10px; min-width: 0; padding-top: 20px; }
+.fig__num { font: var(--t-figure-xl); letter-spacing: -2px; color: var(--chalk); white-space: nowrap; }
+.fig__num[data-hot] { color: var(--fail); }
+/* a hot figure glows once its count has landed (its lamp switches on when the item has revealed) */
+.fig__num[data-hot]:not([data-lamp-wait]), .fig__num[data-hot][data-on] { filter: drop-shadow(0 0 14px var(--fail-glow)); transition: filter 300ms ease-out 900ms; }
+.fig__desc { font: var(--t-body); color: var(--chalk); }
+.fig__src { display: flex; }
 
 /* ---- SourceLink ---- */
-.src { display: inline-flex; align-items: center; gap: 8px; font-family: var(--f-code); font-size: 12px; line-height: 13px; color: var(--link); white-space: nowrap; }
-.src__icon { width: 12px; height: 12px; margin-left: 2.5px; flex-shrink: 0; }
-.src:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.src { display: inline-flex; align-items: center; font: var(--t-small); color: var(--link); white-space: nowrap; }
+.src::before { content: "↗ "; white-space: pre; }
+.src:hover .src__label { text-decoration: underline; text-underline-offset: 3px; }
 .src:hover { color: var(--chalk); }
-.src:hover .src__icon { color: var(--link); }
+.src:hover::before { color: var(--link); }
 
-/* ---- Highlight: tint + molten bar wipe in with the item's --p ---- */
-.hl { position: relative; isolation: isolate; display: flex; width: fit-content; margin-left: -1px; padding: 2px 8px 2px 10px; color: var(--chalk); white-space: nowrap; }
-.hl::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--tint-molten); border-left: 2px solid var(--molten); transform-origin: 0 50%; scale: var(--p, 1) 1; }
-.hl__text { opacity: var(--p, 1); }
-[data-highlight][data-rv] { opacity: 1; translate: none; }
-
-/* ---- CommandTag (a lamp: ash until its row has revealed, then molten) ---- */
-.ctag { display: inline-block; padding: 4px 10px; font-family: var(--f-code); font-weight: 400; font-size: 14px; line-height: 16px; color: var(--lamp-c); outline: 1px solid var(--lamp-c); outline-offset: -0.5px; white-space: nowrap; }
-
-/* ---- SpecStrip ---- */
-.spec { display: flex; margin: 0; }
-.spec__cell { display: flex; flex-direction: column; flex: 1 1 0; gap: 6px; min-width: 0; padding: 18px 20px; border-right: 1px solid var(--seam); }
-.spec__cell:last-child { border-right: 0; }
-.spec__key { margin: 0; font-family: var(--f-text); font-weight: 400; font-size: 11px; letter-spacing: 1px; line-height: normal; color: var(--ash); white-space: nowrap; }
-.spec__value { margin: 0; font-family: var(--f-code); font-weight: 400; font-size: 15px; line-height: 16px; color: var(--chalk); white-space: nowrap; position: relative; top: 1px; }
+/* ---- Rail: the walkthrough's three steps (active: 2 px molten top rule, molten label; idle: 1 px hairline, ash) ---- */
+.rail { display: flex; }
+.rail__step { position: relative; display: block; flex: 1 1 0; min-width: 0; padding-top: 10px; text-align: left; font: var(--t-label); color: var(--ash); white-space: nowrap; transition: color 160ms ease-out; }
+.rail__step::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--hair); transform: translateY(-0.5px); transition: background-color 160ms ease-out; }
+.rail__step[data-state="active"] { color: var(--molten); }
+.rail__step[data-state="active"]::before { height: 2px; background: var(--molten); transform: translateY(-1px); }
+.rail__step:hover { color: var(--chalk); }
+.rail__step[data-state="active"]:hover { color: var(--molten); }
 
 /* ---- Proximity effect (src/motion/proximity.ts sets --prox-a / --prox-i, translates for the magnet) ---- */
 [data-proximity] { position: relative; --prox-a: -60deg; --prox-i: 0; --prox-arc: #ffe2cc; will-change: transform; }
@@ -57,50 +104,52 @@
   opacity: var(--prox-i);
 }
 [data-proximity]:focus-visible { outline: none; }
-[data-proximity]:focus-visible::after, [data-proximity]:focus-within::after { background: var(--prox-arc); opacity: 1; }
+[data-proximity]:focus-visible::after { background: var(--prox-arc); opacity: 1; }
 
-/* ---- Command box ---- */
-.cmd { display: flex; align-items: center; gap: 14px; height: 48px; padding: 0 18px; background: var(--slab); box-shadow: inset 0 0 0 1px var(--seam); font-family: var(--f-code); font-size: 15px; white-space: nowrap; }
-.cmd__prompt { color: var(--molten); }
-.cmd__command { color: var(--chalk); font: inherit; }
-.cmd__copy { margin-left: auto; font-family: var(--f-text); font-size: 12px; color: var(--ash); position: relative; z-index: 1; }
-.cmd__copy:hover, .cmd[data-copied="1"] .cmd__copy { color: var(--chalk); }
+/* ---- Hairlines: the design's 1 px rules are centred on a box edge and take no layout (half a px each side) ---- */
+:is(.bar, .fig)::before { content: ""; position: absolute; left: 0; right: 0; height: 1px; background: var(--hair); pointer-events: none; }
+/* the site bars' rules run the full viewport width on a wide screen (the stage clips them; frames are 1440 wide) */
+.bar::before { left: -100vw; right: -100vw; }
+/* layout snaps an absolute offset to whole px, so the half px goes through a transform */
+.fig::before, .bar--footer::before { top: 0; transform: translateY(-0.5px); }
+.bar--nav::before { bottom: 0; transform: translateY(0.5px); }
+/* a boxed panel's 1 px outline, centred on its edge: half outside, half inside (outline-offset snaps to whole px) */
+:root { --hairline-box: 0 0 0 0.5px var(--hair), inset 0 0 0 0.5px var(--hair); }
 
-/* stamp variant (install tag): outline is the draw border, content in .cmd__body, glow follows the proximity effect */
-.cmd--stamp { display: block; height: auto; width: 100%; padding: 28px; gap: 0; background: none; box-shadow: none; filter: drop-shadow(0 0 12px #ff6a1a30); font-family: var(--f-text); font-size: 13px; white-space: normal; }
-.cmd--stamp:active { filter: none; }
-.cmd--stamp:active::after { opacity: 0; }
-.cmd--stamp .draw__svg { left: -1px; top: -1px; width: calc(100% + 2px); height: calc(100% + 2px); }
-.cmd--stamp .cmd__body { display: flex; flex-direction: column; gap: 18px; }
-.cmd--stamp .cmd__title { margin: 0; font-family: var(--f-num); font-size: 11px; letter-spacing: 2px; line-height: normal; color: var(--molten); white-space: nowrap; }
-.cmd--stamp .cmd__block { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 100%; padding: 14px 16px; background: var(--slab); border-radius: 2px; outline: 1px solid var(--seam); outline-offset: -0.5px; text-align: left; font-family: var(--f-code); }
-.cmd--stamp .cmd__line { position: relative; top: -1px; display: flex; gap: 12px; font-size: 20px; line-height: 22px; white-space: nowrap; }
-.cmd--stamp .cmd__line:not([data-first]) { padding-left: 24px; }
-.cmd--stamp .cmd__tok { color: var(--chalk); }
-.cmd--stamp .cmd__tok--symbol { color: var(--code-symbol); }
-.cmd--stamp .cmd__tok--value { color: var(--code-value); }
-.cmd--stamp .cmd__prompt { color: var(--molten); }
-.cmd--stamp .cmd__copied { position: absolute; right: 10px; top: 8px; font-family: var(--f-text); font-size: 12px; color: var(--chalk); }
-.cmd--stamp .cmd__copied:empty { display: none; }
-.cmd--stamp .cmd__rule { display: block; width: 100%; height: 1px; background: var(--seam); }
-.cmd--stamp .cmd__note { position: relative; top: 1px; margin: 0; font-size: 13px; line-height: 20px; color: var(--ash); }
-.cmd--stamp[data-compact] { padding: 20px 24px; }
-.cmd--stamp[data-compact] .cmd__body { gap: 12px; }
-.cmd--stamp[data-compact] .cmd__block { padding: 10px 14px; }
-.cmd--stamp[data-compact] .cmd__line { font-size: 16px; line-height: 18px; }
+/* ---- Baselines: Blink rounds a font's ascent and descent to whole px and Pen does not, so these roles land 1 px
+   higher than the design (figures 0.5 px); the text moves down, the layout stays the design's. ---- */
+:is(.t-label, .t-code, .t-body, .t-small, .t-h2, .src, .fig__desc, .term__cap, .rail__label, .btn__label) { transform: translateY(1px); }
+.fig__num { transform: translateY(0.5px); }
 
-/* ---- narrow page (src/page/mode.ts): shared components reflow, labels at 12 px at least, touch targets 44 px ---- */
-html[data-narrow] .spec__key { font-size: 12px; }
-html[data-narrow] .spec__value { white-space: normal; line-height: 19px; top: 0; }
-/* the widest figure ("8.3 → 12.3%", ~7.9 em) fits its cell: sized by the cell (a size container on the narrow page) */
-html[data-narrow] .reading__figure { font-size: min(52px, 12.2cqi); }
-/* a source link is a 44 px tall touch target; its text may wrap */
-html[data-narrow] .src { min-height: 44px; align-items: center; white-space: normal; line-height: 16px; }
-html[data-narrow] .reading__source { margin-top: -10px; margin-bottom: -10px; }
-html[data-narrow] .hl { white-space: normal; max-width: 100%; }
-html[data-narrow] .cmd--stamp { padding: 20px; }
-html[data-narrow] .cmd--stamp .cmd__title { font-size: 12px; }
-html[data-narrow] .cmd--stamp .cmd__block { padding: 12px; min-height: 44px; }
-html[data-narrow] .cmd--stamp .cmd__line { flex-wrap: wrap; column-gap: 0.6em; font-size: clamp(15px, 4.4vw, 20px); line-height: 1.15; }
-html[data-narrow] .cmd--stamp .cmd__line:not([data-first]) { padding-left: 1.2em; }
-html[data-narrow] .cmd--stamp .cmd__note { font-size: 14px; line-height: 21px; }
+/* ---- narrow page (src/page/mode.ts): one column, the role tokens at their phone floors (page.css), 44 px targets ---- */
+html[data-narrow] .sec { height: auto; }
+html[data-narrow] .grid { flex: none; flex-direction: column; gap: 40px; padding: var(--pad-n) var(--gutter-n); }
+html[data-narrow] .col-text { width: auto; gap: 24px; }
+html[data-narrow] .col-free { flex: none; }
+html[data-narrow] .col-free__forge { display: none; }
+html[data-narrow] :is(.w-700, .w-640, .t-h2, .t-display, .t-h3, .t-lead, .t-body, .t-note) { width: auto; max-width: 100%; }
+html[data-narrow] .t-label { white-space: normal; }
+html[data-narrow] .bar { gap: 4px; padding: 8px var(--gutter-n); }
+html[data-narrow] .bar__nav { gap: 4px; margin-right: -12px; }
+html[data-narrow] .bar__link { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 12px; }
+html[data-narrow] .bar .logo { min-height: 44px; }
+html[data-narrow] .actions { flex-wrap: wrap; align-items: stretch; }
+html[data-narrow] .btn { min-height: 44px; align-items: center; }
+html[data-narrow] .cmd { max-width: 100%; min-height: 44px; align-items: center; white-space: pre-wrap; overflow-wrap: anywhere; }
+html[data-narrow] .cmd__copied { left: auto; right: 8px; top: -10px; translate: none; }
+/* terminal lines keep their columns: the terminal body scrolls sideways inside its own box */
+html[data-narrow] .term { overflow-x: auto; }
+html[data-narrow] .term__cap { white-space: normal; }
+html[data-narrow] .figs { flex-direction: column; gap: 32px; }
+html[data-narrow] .fig__num { font-size: min(var(--fig-max, 56px), 12cqi); }
+html[data-narrow] .fig { container-type: inline-size; }
+@media (min-width: 600px) {
+  html[data-narrow] .figs { flex-direction: row; gap: 32px; }
+}
+html[data-narrow] .src { min-height: 44px; white-space: normal; }
+html[data-narrow] .fig__src { margin: -10px 0; }
+html[data-narrow] .rail__step { min-height: 44px; }
+
+/* live page: a caption under a terminal can sit over a lava vein; a coke halo keeps it readable (coke on coke in the
+   frames, so they do not change) */
+html[data-forge] .term__cap { text-shadow: 0 0 3px var(--coke), 0 0 8px var(--coke), 0 0 14px var(--coke); }

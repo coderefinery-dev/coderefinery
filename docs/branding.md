@@ -30,12 +30,12 @@ color:
   contrast: {standard: "WCAG2.2-AA", extra: []}
   modes: [dark]
 type:
-  display: "Chakra Petch 600"                          # DL-012, titles
-  body: "Victor Mono"                                  # text and labels
-  numbers: "Martian Mono"                              # DL-011, every figure, stat, score
-  code: "Courier Prime"                                # DL-009, code, commands, ids, terminal output
-  scale: null
-  weights: {display: 600, body: [400, 600], numbers: 400, code: [400, 700]}
+  display: "Bitter 700"                                # DL-034, titles and headings (slab)
+  body: "Geist Mono"                                   # DL-034, text, labels, code and commands
+  note: "Geist"                                        # DL-034, support: notes, context, sources, captions, quotes
+  numbers: "Martian Mono"                              # DL-011, every figure, stat, score (kept in DL-034)
+  scale: "see Typography: roles"                       # DL-034
+  weights: {display: [600, 700], body: [400, 500], note: [400, 500], numbers: [400, 500]}
 shape:
   radius: 0
   borders_vs_fills: "hairline rules (seam, 1 px) over fills; no cards or boxed panels; fills only for the command box and inputs"
@@ -55,10 +55,10 @@ voice:
   person: "second person for the reader (you, your team); the tool is named, never 'we'"
   language: en
 system:
-  stack: "Vite + TypeScript, no framework (site/)"
+  stack: "Vite + TypeScript, no framework (web/)"
   design_medium: pencil
-  tokens_source: "designs/tokens.json → site/src/styles/tokens.css (to be updated with the new fonts)"
-  components_source: "site/src/sections, site/src/styles"
+  tokens_source: "web/src/styles/tokens.css (type roles --t-*, fonts --f-*)"
+  components_source: "web/src/components, web/src/sections, web/src/styles"
   naming: "metallurgy names for tokens (coke, slab, seam, ash, chalk, molten, ember, ingot, slag)"
 constraints:
   - "name: coderefinery"
@@ -91,9 +91,26 @@ always come with a word or a mark, never color alone. Glow is information: it li
 signals, never headings, borders or backgrounds (DL-010, DL-020).
 
 ## Typography
-Four voices, one job each: Chakra Petch 600 for titles (machined, chamfered), Victor Mono for text
-and labels, Martian Mono for every number (it sets wide, so long rows of figures run about 10 %
-smaller), Courier Prime for anything the tool prints or the user types.
+Three voices plus figures (DL-034): Bitter, a heavy slab, for every heading; Geist Mono for the
+reading text, labels, code and commands; Geist for support content (notes, context lines,
+sources, captions, quotes); Martian Mono stays on every number. The logo keeps Azeret Mono.
+
+Roles (desktop px · line height; phones keep the floors in brackets):
+
+| role | face | size / leading | use |
+|---|---|---|---|
+| display | Bitter 700 | 68 / 1.05 (40) | the hero headline |
+| h2 | Bitter 700 | 44 / 1.1 (30) | section titles |
+| h3 | Bitter 600 | 28 / 1.2 (22) | row, step and panel titles |
+| h4 | Bitter 600 | 20 / 1.3 (18) | small titles inside panels |
+| figure-xl | Martian Mono 400 | 56 / 1 (40) | headline stats |
+| figure | Martian Mono 400 | 28 / 1.1 (22) | figures in rows and tables |
+| lead | Geist Mono 400 | 18 / 1.6 (16) | the first paragraph of a section |
+| body | Geist Mono 400 | 16 / 1.6 (15) | reading text, at most 72 characters a line |
+| label | Geist Mono 500 | 13 / 1.4 (12) | tabs, keys, tags, chips, table heads |
+| code | Geist Mono 400 | 16 / 1.5 (14) | commands, terminal output, ids |
+| note | Geist 400 | 16 / 1.55 (15) | context lines, notes, in ash |
+| small | Geist 400 or 500 | 13 / 1.5 (12) | sources, captions, quotes, meta |
 
 ## Layout & density
 Airy throughout (DL-015): one idea per screen, proof shown a little at a time, one reading or one
@@ -154,6 +171,9 @@ no exclamation marks; every number carries its source and date; examples say "ex
 | DL-024 | 2026-11-11 | structure | no section kickers (no "§00 · the gap" labels on the page); the headline carries the section's idea | numbered kickers per section | owner | — |
 | DL-025 | 2026-11-11 | skin | logo = the 00 · Cover wordmark (code chalk + refinery molten + block cursor, Azeret Mono 700), a reusable "Logo" component in the pen file; the logo keeps its own face, separate from the type roles | wordmark set in Chakra Petch | owner | — |
 | DL-027 | 2026-11-11 | structure | S10 (in depth) removed from the home page; /tests and /math are dropped with no links and no redirects for now (owner, 2026-11-11); old-site boards removed from the pen file (backup: designs/backup/coderefinery-identity-2026-11-11-pre-cleanup.pen) | S10 tabs (CRAP · dry · mutation · test elimination) | owner | the in-depth material needs a home again |
+| DL-035 | 2026-12-25 | structure | pen board holds only the live site: logo, logo mark cr█ (favicon, avatar), the brand tile, the v5 page b1n0n with its walkthrough keyframes, and Spec v5. Removed: the v4 page, its keyframes and Spec v4 panels, the shader storyboard, the type study, storyboard v5, the layout storyboard and the logo explorations; backup designs/backup/coderefinery-identity-2026-12-25-pre-cleanup.pen | keep the process frames on the board | owner: remove the old experiments and organize the current site | a process frame is needed again (restore it from the backup) |
+| DL-034 | 2026-12-20 | skin | type: Bitter (slab) headings, Geist Mono text, Geist for support content, Martian Mono kept for figures; Chakra Petch, Victor Mono and Courier Prime retired; one role scale (Typography: roles) | A · Zilla Slab + IBM Plex Mono + IBM Plex Sans; B · Roboto Slab + JetBrains Mono + Inter (pen: Type study v5) | owner: the page looked confusing and hard to read; wanted a slab for headings, a mono for text and a sans for support | reading still feels hard at body size, or Bitter feels too bookish beside the forge |
+| DL-033 | 2026-12-20 | structure | pen board cleaned: only the live design stays (brand tile, logo, effects reference, v4 page NWno5, step keyframes, Spec v4 panels, forge storyboard us68S); the v1 S0/S1/S6/S7/S8/S9/S11 frames and specs, the light plates L0–L5, section map v3 and the old hero forge keyframes were deleted. Their PNG exports in designs/exports/ and designs/exports/rework/ stay; the frames are in designs/backup/coderefinery-identity-2026-12-20-pre-cleanup.pen | keep the discarded frames on the board | owner: clean up the old and discarded designs | an old frame is needed again (restore it from the backup) |
 | DL-032 | 2026-12-05 | motion | two tracks driven by scroll (constants in web/src/page/tracks.ts). Content: every section is a full-viewport stage pinned over its runway (block scaled to min(width scale, vh / design height), centred); its progress P runs enter 0–20 % (slides in, headline shows) → content 20–70 % (crossing 20 % auto-scrolls to 70 % in ~1 s, the reveal stagger is mapped on it, so items come in during the glide) → hold 70–90 % (nothing moves; steps and impact scrub their story here) → leave 90–100 % (fade + rise 24 px while the next stage slides over); up mirrors (70 % → 20 %); the glide cancels on any input and never runs on load, focus moves or code jumps; no CSS scroll snap (steps snaps one step per gesture inside its hold). Shader: always animated (30 fps idle), moves between states (arrive at a section's 0 %, read at its 70 %, steps per step) on clocked, interruptible transitions; spin accumulates per state; adaptive render scale under a per-draw budget. Supersedes the scroll-window reveal and the continuous shader blend of DL-031 | scroll-window reveal; shader blended continuously with scroll; CSS proximity snap | owner: reading should land in clear states, the shader should feel alive | the glide feels forced on trackpads or the shader budget costs too much battery |
 | DL-031 | 2026-12-05 | structure + motion | v4 page (pen NWno5 + step keyframes): nine sections in one 1440 flow at natural heights, fit by width only; the zoom exit, section snap, left progress line and camera roll are dropped; one shared motion system: scroll-driven staggered `reveal`, `beam` (the molten line, recurring: hero underline, step tabs, impact floor, release rule), `count` only at a figure's home, `lamp` for verdicts, `draw` for bordered boxes, `swap` inside the pinned steps block; specs in pen panels 'Spec v4 · 1–5' | per-section bespoke motion; screen-by-screen sections | owner: keep scroll-driven, staggered entrances; motion was inconsistent | — |
 | DL-030 | 2026-11-29 | structure | light version: the pinned stepper is replaced by six ordinary sections (intro + five static plates: complexity, duplicates, footprints, mutants, kills; pen frames L0–L5, spec YKJc8) that scroll normally; motion budget is one entrance fade per plate and the speed counter on readings; the floor line becomes a vertical progress line on the left with a lamp per plate; each plate has a lead sentence and a bridge to the next (supersedes the stepper parts of DL-016, DL-017, DL-026, DL-029) | the animated bottom-up stepper | owner: too long to implement and refine | — |

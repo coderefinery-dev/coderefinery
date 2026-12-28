@@ -12,7 +12,7 @@ import { trackP, type TrackStops } from "./tracks";
  * - stops: scroll positions of its phase boundaries (P = 0, 0.2, 0.7, 0.9, 1; src/page/tracks.ts). Settled: all at
  *   the slot top (there is no track).
  * - hold: scroll length of its hold phase, px.
- * - snaps: scroll positions of its snap points inside the hold (SectionDef.hold.snap; steps), page px.
+ * - snaps: scroll positions of its snap points inside the hold (SectionDef.hold.snap; the walkthrough), page px.
  */
 export interface SectionSpan {
   key: string;

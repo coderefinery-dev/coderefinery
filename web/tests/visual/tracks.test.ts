@@ -5,11 +5,12 @@ import { glide, launch, newPageAt, openLive, scrollToP, withModule, yAt } from "
 /**
  * The two tracks (src/page/tracks.ts) on the live page. Content track: every section a pinned full-viewport stage,
  * P -> phase (enter / content / hold / leave), the glide across the content phase (starts on a crossing made by the
- * reader, lands at 0.7 with every item in, cancels on input, mirrors going up), the restore at load. Shader track:
- * always drawing, its state switching at the scroll points. Behaviour tests use ?forge=0 except the shader ones
+ * reader, lands at 0.7 with every item in, cancels on input, mirrors going up), the hero's first wheel, the
+ * walkthrough's beats, the restore at load. Shader track: always drawing, its state (rest / hand-over / beat) following
+ * the scroll. Behaviour tests use ?forge=0 except the shader ones
  * (SwiftShader is slow): they poll instead of sleeping.
  */
-const KEYS = ["hero", "inspection", "answer", "steps", "impact", "setup", "legacy", "release"];
+const KEYS = ["hero", "why", "habits", "walkthrough", "gate", "time", "setup", "trust", "close"];
 const poll = { timeout: 20_000, interval: 100 };
 const FORGE = "/src/page/forge/index.ts";
 
@@ -58,20 +59,21 @@ describe("tracks", () => {
     expect(m[0]!.sw).toBeLessThanOrEqual(1440);
     expect(await withModule<number>(page, "/src/page/track.ts", 'm.getTrack("hero")')).toBeCloseTo(0.7, 3);
     expect(await phase(page, "hero")).toBe("hold");
-    // the runway: one viewport to enter, 2.5 of content, one of hold (steps 5 x 0.8, impact 3 x 0.8), half to leave
+    // the runway: one viewport to enter, 2.5 of content, one of hold (the walkthrough 3 x 0.8), half to leave; the
+    // hero has no hold
     const spans = await withModule<{ key: string; stops: Record<string, number> }[]>(page, "/src/page/timeline.ts", "m.timeline.spans");
     const len = (k: string, a: string, b: string) => spans.find((s) => s.key === k)!.stops[b]! - spans.find((s) => s.key === k)!.stops[a]!;
-    expect(len("answer", "y0", "y20")).toBeCloseTo(900, 0);
-    expect(len("answer", "y20", "y70")).toBeCloseTo(2250, 0);
-    expect(len("answer", "y70", "y90")).toBeCloseTo(900, 0);
-    expect(len("answer", "y90", "y100")).toBeCloseTo(450, 0);
-    expect(len("steps", "y70", "y90")).toBeCloseTo(5 * 0.8 * 900, 0);
-    expect(len("impact", "y70", "y90")).toBeCloseTo(3 * 0.8 * 900, 0);
+    expect(len("why", "y0", "y20")).toBeCloseTo(900, 0);
+    expect(len("why", "y20", "y70")).toBeCloseTo(2250, 0);
+    expect(len("why", "y70", "y90")).toBeCloseTo(900, 0);
+    expect(len("why", "y90", "y100")).toBeCloseTo(450, 0);
+    expect(len("walkthrough", "y70", "y90")).toBeCloseTo(3 * 0.8 * 900, 0);
+    expect(len("hero", "y70", "y90")).toBeLessThanOrEqual(1);
     // the next section's 0 is this one's 0.9
     expect(spans[3]!.stops.y0).toBeCloseTo(spans[2]!.stops.y90!, 3);
     // the page ends at the last section's 0.9
     const maxY = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
-    expect(maxY).toBeCloseTo(spans[7]!.stops.y90!, -1);
+    expect(maxY).toBeCloseTo(spans[spans.length - 1]!.stops.y90!, -1);
     expect(errors).toEqual([]);
     await page.context().close();
   });
@@ -87,16 +89,16 @@ describe("tracks", () => {
     ];
     for (const key of KEYS.slice(1)) {
       for (const [p, want] of cases) {
-        if (key === "release" && p > 0.9) continue; // the page ends at its 0.9
+        if (key === "close" && p > 0.9) continue; // the page ends at its 0.9
         await scrollToP(page, key, p);
         await expect.poll(() => phase(page, key), poll).toBe(want);
       }
     }
     // leave: the content fades and rises; the next section enters at the same time
-    await scrollToP(page, "answer", 0.95);
-    await expect.poll(() => phase(page, "steps"), poll).toBe("enter");
+    await scrollToP(page, "why", 0.95);
+    await expect.poll(() => phase(page, "habits"), poll).toBe("enter");
     const box = await page.evaluate(() => {
-      const b = document.querySelector<HTMLElement>("[data-section-root='answer'] .slot__box")!;
+      const b = document.querySelector<HTMLElement>("[data-section-root='why'] .slot__box")!;
       return { opacity: Number(b.style.opacity), translate: b.style.translate };
     });
     expect(box.opacity).toBeCloseTo(0.5, 1);
@@ -108,30 +110,59 @@ describe("tracks", () => {
   test("main items show while the section enters; the rest stay out until the content phase", async () => {
     const page = await newPageAt(browser, 1440, 900, { motion: true });
     await openLive(page, `${baseUrl}/?forge=0`);
-    await scrollToP(page, "answer", 0.19);
-    // the two headline lines are main: nearly in at 0.19; nothing else has started
-    await expect.poll(async () => (await items(page, "answer")).slice(0, 2).every((v) => v > 0.9), poll).toBe(true);
-    expect((await items(page, "answer")).slice(2).every((v) => v === 0)).toBe(true);
+    await scrollToP(page, "gate", 0.19);
+    // the h2 is main: nearly in at 0.19; nothing else has started
+    await expect.poll(async () => (await items(page, "gate"))[0]! > 0.9, poll).toBe(true);
+    expect((await items(page, "gate")).slice(1).every((v) => v === 0)).toBe(true);
+    // smoke: the gate has its h2, lead, the ratchet box, five rows, the caption and three more items
+    expect(await items(page, "gate")).toHaveLength(12);
+    await page.context().close();
+  });
+
+  test("the first wheel down from the hero glides straight to the next section's 0.7; up from there glides home", async () => {
+    const page = await newPageAt(browser, 1440, 900, { motion: true });
+    const errors = await openLive(page, `${baseUrl}/?forge=0`);
+    const next = KEYS[1]!;
+    const y70 = await yAt(page, next, 0.7);
+    expect(await posY(page)).toBe(0);
+    const before = await glide(page);
+    // one small notch: no long hold to scroll through first
+    await page.mouse.move(700, 450);
+    await page.mouse.wheel(0, 60);
+    await expect.poll(async () => (await glide(page)).started, poll).toBe(before.started + 1);
+    await expect.poll(async () => (await glide(page)).landed, poll).toBe(before.landed + 1);
+    expect(await glide(page)).toMatchObject({ lastKey: next, lastDir: 1, active: false });
+    expect(Math.abs((await posY(page)) - y70)).toBeLessThanOrEqual(1);
+    // back up: crossing the section's 0.7 glides to its 0.2, a move up from there glides to the top
+    await page.waitForTimeout(500);
+    await page.mouse.wheel(0, -60);
+    await expect.poll(async () => (await glide(page)).landed, poll).toBe(before.landed + 2);
+    await page.waitForTimeout(500);
+    await page.mouse.wheel(0, -60);
+    await expect.poll(async () => (await glide(page)).landed, poll).toBe(before.landed + 3);
+    expect(await glide(page)).toMatchObject({ lastKey: "hero", lastDir: -1 });
+    expect(await posY(page)).toBe(0);
+    expect(errors).toEqual([]);
     await page.context().close();
   });
 
   test("crossing 0.2 going down glides to 0.7: one glide, every item in, lamps on", async () => {
     const page = await newPageAt(browser, 1440, 900, { motion: true });
     const errors = await openLive(page, `${baseUrl}/?forge=0`);
-    const y70 = await yAt(page, "answer", 0.7);
+    const y70 = await yAt(page, "gate", 0.7);
     const before = await glide(page);
-    await crossDown(page, "answer");
+    await crossDown(page, "gate");
     await expect.poll(async () => (await glide(page)).started, poll).toBe(before.started + 1);
     // mid-glide the items are partly in, driven by the scroll position
     await expect.poll(async () => (await glide(page)).landed, poll).toBe(before.landed + 1);
     const g = await glide(page);
-    expect(g).toMatchObject({ lastKey: "answer", lastDir: 1, active: false, cancelled: before.cancelled });
+    expect(g).toMatchObject({ lastKey: "gate", lastDir: 1, active: false, cancelled: before.cancelled });
     expect(Math.abs((await posY(page)) - y70)).toBeLessThanOrEqual(1);
-    expect(await phase(page, "answer")).toBe("hold");
-    await expect.poll(async () => (await items(page, "answer")).every((v) => v === 1), poll).toBe(true);
-    const lit = await lamps(page, "answer");
-    expect(lit.length).toBe(4);
-    await expect.poll(() => lamps(page, "answer"), poll).toEqual([true, true, true, true]);
+    expect(await phase(page, "gate")).toBe("hold");
+    await expect.poll(async () => (await items(page, "gate")).every((v) => v === 1), poll).toBe(true);
+    // the ratchet's five rows are lamps: all lit once landed
+    expect(await lamps(page, "gate")).toHaveLength(5);
+    await expect.poll(() => lamps(page, "gate"), poll).toEqual([true, true, true, true, true]);
     // smoke: the page stays at 0.7 once landed
     await page.waitForTimeout(400);
     expect(Math.abs((await posY(page)) - y70)).toBeLessThanOrEqual(1);
@@ -179,8 +210,8 @@ describe("tracks", () => {
   test("a fling (a stream of wheel events) crossing 0.2 is absorbed: the glide lands exactly at 0.7", async () => {
     const page = await newPageAt(browser, 1440, 900, { motion: true });
     await openLive(page, `${baseUrl}/?forge=0`);
-    const y20 = await yAt(page, "legacy", 0.2);
-    const y70 = await yAt(page, "legacy", 0.7);
+    const y20 = await yAt(page, "trust", 0.2);
+    const y70 = await yAt(page, "trust", 0.7);
     await page.evaluate((v) => window.scrollTo({ top: v, behavior: "instant" }), y20 - 200);
     await page.waitForTimeout(250);
     await page.mouse.move(700, 450);
@@ -197,9 +228,9 @@ describe("tracks", () => {
   test("going up mirrors: crossing 0.7 upward glides back to 0.2 and the items unwind", async () => {
     const page = await newPageAt(browser, 1440, 900, { motion: true });
     await openLive(page, `${baseUrl}/?forge=0`);
-    const y20 = await yAt(page, "answer", 0.2);
-    const y70 = await scrollToP(page, "answer", 0.7);
-    await expect.poll(async () => (await items(page, "answer")).every((v) => v === 1), poll).toBe(true);
+    const y20 = await yAt(page, "gate", 0.2);
+    const y70 = await scrollToP(page, "gate", 0.7);
+    await expect.poll(async () => (await items(page, "gate")).every((v) => v === 1), poll).toBe(true);
     await page.waitForTimeout(250);
     await page.mouse.move(700, 450);
     const before = await glide(page);
@@ -208,17 +239,17 @@ describe("tracks", () => {
     expect((await glide(page)).lastDir).toBe(-1);
     expect(Math.abs((await posY(page)) - y20)).toBeLessThanOrEqual(1);
     expect(y70).toBeGreaterThan(y20);
-    // the headline (main) stays, everything else is out again, lamps off
-    await expect.poll(async () => (await items(page, "answer")).slice(2).every((v) => v === 0), poll).toBe(true);
-    expect((await items(page, "answer")).slice(0, 2)).toEqual([1, 1]);
-    await expect.poll(() => lamps(page, "answer"), poll).toEqual([false, false, false, false]);
+    // the h2 (main) stays, everything else is out again, lamps off
+    await expect.poll(async () => (await items(page, "gate")).slice(1).every((v) => v === 0), poll).toBe(true);
+    expect((await items(page, "gate"))[0]).toBe(1);
+    await expect.poll(() => lamps(page, "gate"), poll).toEqual([false, false, false, false, false]);
     // crossing 0.2 upward is plain scroll: no glide
     await page.waitForTimeout(250);
     const g = await glide(page);
     await page.mouse.wheel(0, -120);
     await page.waitForTimeout(500);
     expect((await glide(page)).started).toBe(g.started);
-    expect(await phase(page, "answer")).toBe("enter");
+    expect(await phase(page, "gate")).toBe("enter");
     await page.context().close();
   });
 
@@ -227,12 +258,12 @@ describe("tracks", () => {
     await openLive(page, `${baseUrl}/?forge=0`);
     const before = await glide(page);
     // a jump across 0.2 with no input
-    await scrollToP(page, "answer", 0.1);
+    await scrollToP(page, "gate", 0.1);
     await page.waitForTimeout(150);
-    await scrollToP(page, "answer", 0.3);
+    await scrollToP(page, "gate", 0.3);
     await page.waitForTimeout(400);
-    // focus moves into a later section (the release command)
-    await page.focus(".sig");
+    // focus moves into a later section (the close's install command)
+    await page.focus(".sec-close .cmd");
     await page.waitForTimeout(400);
     expect((await glide(page)).started).toBe(before.started);
     // reload in the middle of a content phase (P 0.4 is nearer 0.2): restored at 0.2, no glide
@@ -248,19 +279,19 @@ describe("tracks", () => {
     await page.context().close();
   });
 
-  test("steps: five steps inside its hold, one snap point each; a wheel step moves one step (no trap)", async () => {
+  test("walkthrough: three beats inside its hold, one snap point each; a wheel step moves one beat (no trap)", async () => {
     const page = await newPageAt(browser, 1440, 900, { motion: true });
     await openLive(page, `${baseUrl}/?forge=0`);
-    const active = () => page.locator(".sec-steps").getAttribute("data-active");
-    for (let k = 1; k <= 5; k++) {
-      await scrollToP(page, "steps", 0.7 + 0.2 * ((2 * k - 1) / 10));
+    const active = () => page.locator(".sec-walkthrough").getAttribute("data-active");
+    for (let k = 1; k <= 3; k++) {
+      await scrollToP(page, "walkthrough", 0.7 + 0.2 * ((2 * k - 1) / 6));
+      await expect.poll(() => phase(page, "walkthrough"), poll).toBe("hold");
       await expect.poll(active, poll).toBe(String(k));
-      expect(await phase(page, "steps")).toBe("hold");
     }
-    // from the hold start, each wheel step goes to the next step's centre (never snaps back)
-    const snaps = await withModule<number[]>(page, "/src/page/timeline.ts", 'm.timeline.span("steps").snaps.map(Math.round)');
-    expect(snaps).toHaveLength(5);
-    await scrollToP(page, "steps", 0.7);
+    // from the hold start, each wheel step goes to the next beat's centre (never snaps back)
+    const snaps = await withModule<number[]>(page, "/src/page/timeline.ts", 'm.timeline.span("walkthrough").snaps.map(Math.round)');
+    expect(snaps).toHaveLength(3);
+    await scrollToP(page, "walkthrough", 0.7);
     await page.waitForTimeout(300);
     await page.mouse.move(700, 450);
     for (let k = 1; k <= 3; k++) {
@@ -281,27 +312,29 @@ describe("tracks", () => {
     const errors = await openLive(page, `${baseUrl}/`);
     await page.waitForFunction(() => "forge" in document.documentElement.dataset, undefined, { timeout: 30_000 });
     const stats = () => withModule<{ draws: number; state: string; scale: number }>(page, FORGE, "({ ...m.forgeStats })");
-    // the hero forms on its own clock, then reads
-    expect(["hero.form", "hero.read"]).toContain((await stats()).state);
-    await expect.poll(async () => (await stats()).state, poll).toBe("hero.read");
+    // the hero rests at once (its blobs fade in with the canvas)
+    await expect.poll(async () => (await stats()).state, poll).toBe("hero");
     // idle: still drawing
     const a = (await stats()).draws;
     await page.waitForTimeout(1500);
     expect((await stats()).draws).toBeGreaterThan(a + 2);
-    // states at the points: a section's 0 -> arrive, its 0.7 -> read; back -> back
+    // a section's rest from its 0.2, the hand-over inside its enter phase (the leaving one's 0.9 -> 1 and its 0 -> 0.2)
     const at = async (key: string, p: number, want: string) => {
       await scrollToP(page, key, p);
       await expect.poll(async () => (await stats()).state, poll).toBe(want);
     };
-    await at("inspection", 0.05, "inspection.arrive");
-    await at("inspection", 0.75, "inspection.read");
-    // 05 arrives with the flare, then rests (FLARE_HOLD_MS later)
-    await scrollToP(page, "steps", 0.885);
-    await expect.poll(async () => (await stats()).state, poll).toBe("steps.05.rest");
-    await at("impact", 0.1, "impact.arrive");
-    await at("release", 0.8, "release.read");
-    await at("inspection", 0.1, "inspection.arrive");
-    await at("hero", 0.8, "hero.read");
+    await at("why", 0.1, "hero>why");
+    await at("why", 0.75, "why");
+    await at("habits", 0.1, "why>habits");
+    await at("habits", 0.75, "habits");
+    await at("walkthrough", 0.1, "habits>walkthrough");
+    await at("walkthrough", 0.7 + 0.2 / 6, "walkthrough.measure");
+    await at("walkthrough", 0.8, "walkthrough.assay");
+    await at("walkthrough", 0.7 + 0.2 * (5 / 6), "walkthrough.refine");
+    await at("gate", 0.05, "walkthrough>gate");
+    await at("close", 0.8, "close");
+    await at("why", 0.1, "hero>why");
+    await at("hero", 0.7, "hero"); // the hero has no hold: its rest is at scroll 0
     // render scale within the adaptive range
     const s = (await stats()).scale;
     expect(s).toBeGreaterThanOrEqual(0.6);
@@ -321,7 +354,7 @@ describe("tracks", () => {
     }));
     expect(m).toEqual({ stages: 0, canvas: 0, tracks: false, phases: 0 });
     const y20 = await page.evaluate(() => {
-      const s = document.querySelector<HTMLElement>("[data-section-root='answer']")!;
+      const s = document.querySelector<HTMLElement>("[data-section-root='why']")!;
       return s.getBoundingClientRect().top + window.scrollY;
     });
     await page.evaluate((v) => window.scrollTo({ top: v - 40, behavior: "instant" }), y20);

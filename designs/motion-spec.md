@@ -257,27 +257,27 @@ of typing, and the stop boundary is the Enter key.
 
   | leaving | types |
   |---|---|
-  | S0 | `$ coderefinery crap --changed` |
+  | S0 | `$ coderefinery measure --changed` |
   | S1 | `▸ Edit billing/pricing.py · apply_patch <<'EOF'` (the first tool call of the fix) |
-  | S2 | `$ coderefinery dry --threshold 0.8` |
+  | S2 | `$ coderefinery assay --changed --only dry` |
   | S3 | `▸ Edit billing/quotes.py · apply_patch <<'EOF' · -def quote …` |
-  | S4 | `$ coderefinery mutate billing/` |
+  | S4 | `$ coderefinery measure --mutants billing/` |
   | S5 | `▸ Write tests/test_pricing.py · +def test_coupon_never_goes_negative …` |
-  | S6 | `$ coderefinery dry tests/test_pricing.py` (typed slowest: the explicit path is the lesson) |
-  | S7 | `$ coderefinery mutate billing/ --use-existing-coverage` |
+  | S6 | `$ coderefinery refine --only dups` (typed slowest: the explicit path is the lesson) |
+  | S7 | `$ coderefinery measure --mutants billing/ && coderefinery refine` |
   | S8 | `$ ` and nothing more; the empty prompt is held while S9 unpins and scrolls in |
 
 - Typing speed is therefore a function of scroll distance, not time: a longer
   command uses the same 15 % of the stop, so it types faster per pixel. If that
   reads as rushed for the two tool calls, extend their bridge to 20 % by shrinking
   the work phase of S1 and S3 (both have slack after their tints land).
-- Re-runs inside a fix stop (`$ coderefinery crap --changed` again in S2, S4, S6)
+- Re-runs inside a fix stop (`$ coderefinery measure --changed` again in S2, S4, S6)
   are typed inside the stop, in the work phase, as before: they are not the next
   stop's line.
 
 Line kinds and their motion:
 
-- **command** (`$ coderefinery crap --changed`): arrives already typed, from the
+- **command** (`$ coderefinery measure --changed`): arrives already typed, from the
   bridge of the previous stop (§ 5a). The block cursor blinks on a 1 Hz clock.
   Re-run commands inside fix stops type in place, scrubbed, with the same cursor.
 - **output table**: rows reveal top to bottom, 1 row per 3 % of `t`. Numeric cells
@@ -324,7 +324,7 @@ Tool calls per stop (the text shown; keep it real so engineers trust it):
   EOF
 ▸ Write billing/pricing.py  (+_item_cost, +_apply_tier, +TIER_RATE)
 ▸ Write tests/test_pricing.py  (+4 cases)
-$ coderefinery crap --changed
+$ coderefinery measure --changed && coderefinery assay --changed
 ```
 
 Code pane binding: the first hunk collapses lines 2–9 into one `new` line (delete
@@ -352,7 +352,7 @@ rolling.
   -    return round(max(total, 0), 2)
   +    return _settle(order.items, user.tier, coupon)
   EOF
-$ coderefinery dry --threshold 0.8
+$ coderefinery assay --changed --only dry
 ```
 
 Binding: the first hunk strikes `quote`'s body lines (strike draws, then collapse)
@@ -368,7 +368,7 @@ down to `—` and the tag fades.
   +    assert price(order(5), gold, coupon(50)) == 0.0
   +def test_unknown_tier_pays_full_price():
   +    assert price(order(100), bronze) == 100.0
-$ coderefinery mutate billing/
+$ coderefinery measure --mutants billing/ && coderefinery refine
 ```
 
 Binding: two test functions insert at the bottom (`new` tint). As each lands, the
@@ -423,7 +423,7 @@ dot turns ash because this file has not been touched by the gates yet.
 
 **S7 · tests · dedup.** The skill's rule is that every duplication at 0.8 or above
 goes, and the gates skip test directories unless you name the file. So the command
-is the long form, `coderefinery dry tests/test_pricing.py`, and the typing of the
+is the long form, `coderefinery refine --only dups`, and the typing of the
 explicit path is deliberately the slowest typed command in the intro (t 0.00–0.25),
 so the viewer notices it; it types in the bridge out of S6.
 
@@ -610,7 +610,7 @@ at K1. S0 is retired.
   stroke and the button's arrow nudges down once on a clock. No click is needed:
   the pin starts when the slab reaches the top of the viewport.
 - **P6 · hand-off (now from P4).** The last 10 % of P4's entrance-complete
-  scroll is the bridge into K1: `$ coderefinery crap --changed` types inside
+  scroll is the bridge into K1: `$ coderefinery measure --changed` types inside
   the CTA slab (replacing the "keep scrolling" label), and on completion the
   dive card slides over P4 and K1's enter phase runs (§ 5a). There is no
   session pane to hand over any more: the code pane and the terminals arrive
@@ -686,10 +686,10 @@ their content changes; the layout never does.
 
 | state | session pane (scrubbed in order) | outputs pane |
 |---|---|---|
-| K1 crap | `crap --changed` types (bridge) → the CRAP line lands molten, `exit 2` slag → the agent's reading appears (revealed) → two tool calls type their headers, bodies reveal → re-run types → the three `exit 0` lines land ingot | `before` reveals with the 50.5 rolling in; `what the agent changed` reveals hunk by hunk as the tool calls complete; `after` reveals on the re-run, rows landing ingot |
+| K1 crap | `measure --changed && assay --changed` types (bridge) → the CRAP row lands molten, `exit 3` slag → the agent's reading appears (revealed) → two tool calls type their headers, bodies reveal → re-run types → the three `exit 0` lines land ingot | `before` reveals with the 50.5 rolling in; `what the agent changed` reveals hunk by hunk as the tool calls complete; `after` reveals on the re-run, rows landing ingot |
 | K2 dry | `dry` types → pair block lands molten → reading → one tool call → re-run → "No duplicate candidates found." | same three blocks; `before` is the pair, `after` is the clean line |
 | K3 mutate | `mutate` types → progress line → two SURVIVED lines land molten, `exit 3` slag → reading → one `Write` tool call with the two tests → re-run → `killed 12 · survived 0 · re-ran 2` | `before` table with survivors in molten; changed: two tests, "no source line changed"; `after` all 100 % |
-| K4 tests | `tests` types → table with two zero rows molten → `dry tests/…` types → the 0.93 pair → reading → one tool call → re-run clean | `before`: the two zero-kill rows and the copies; changed: three deletions in slag, one parametrize in ingot; `after` clean |
+| K4 tests | `refine --changed --only kills,dups` types → table with two zero rows molten → the duplicated-tests line (0.93) → reading → one tool call → re-run clean | `before`: the two zero-kill rows and the copies; changed: three deletions in slag, one parametrize in ingot; `after` clean |
 | K4 → numbers | the glow fades, the ground returns to coke, the gauge drains, the panes unpin and scroll away as one block | |
 
 The verdict flash (§ 14.4) fires on every exit line in both panes.
@@ -980,3 +980,339 @@ viewport.
   `will-change` set while a card is covered or arriving, cleared otherwise;
   the frame budget of § 17.3 holds. Reduced motion: cards still stack
   (sticky), without the scale, shift, dim or seam glow.
+
+## 18. The "tests" page · route /tests · test elimination
+
+A page for one claim: a measured share of a real suite proves nothing, and the
+tests gate shows which tests, why, and what to do with each. Two halves: the
+**numbers** (benchmarks on open-source repos, bound to data, never invented)
+and the **walkthrough** (how the gate finds a redundant test and what it pairs
+it with). Same identity, rhythm and rules as the rest of the site (§ 0–0c,
+§ 14, § 17); the walkthrough is a dive (§ 13 look: furnace ground, depth
+gauge, CLI pane + outputs pane).
+
+### 18.1 Data binding · no invented figures
+
+Every figure on the page is read at build time from
+`bench/results/tests-elimination.json` (the benchmark agent's file) and the
+design shows **placeholders** in the shape `{field}` until it lands. Boards
+mark a placeholder with a dashed ember outline and the field name in mono;
+the implementation renders `—` and a `pending` chip when a field is missing,
+never a number. Proposed fields (the benchmark owner may rename; the site
+binds through one adapter module, `site/data/tests-elimination.ts`):
+
+| placeholder | meaning |
+|---|---|
+| `{summary.repos}` · `{summary.languages}` | repos measured, languages covered |
+| `{summary.tests_total}` | tests across all repos |
+| `{summary.zero_kill_pct}` | share of tests with zero kills |
+| `{summary.shadowed_pct}` | share of tests shadowed (zero unique kills and not needed by the cover) |
+| `{summary.offenders_pct}` | zero-kill + shadowed, the exit-3 set |
+| `{summary.retested}` · `{summary.only_guard}` · `{summary.same_path}` · `{summary.same_assertion}` | footprint findings, counts |
+| `{summary.dry_pairs}` | `refine --only dups` structural pairs |
+| `{summary.suite_minutes}` · `{summary.offender_minutes}` | suite wall time and the part spent on offenders |
+| `{repos[i].name}` `.language` `.runner` `.tests_total` `.zero_kill` `.shadowed` `.shadowed_pct` `.retested` `.only_guard` `.same_path` `.same_assertion` `.dry_pairs` `.suite_seconds` `.offender_seconds` `.granularity` | one row per repo |
+| `{repos[i].examples[j].test}` `.finding` `.detail` | real rows with test ids, quoted verbatim |
+| `{generated_at}` · `{coderefinery_version}` | provenance line |
+| `{repos[i].sha}` · `{repos[i].scope.modules}` `.tests_in_scope` `.mutants_run` `.killed` `.survived` `.timeout` `.mutate_minutes` | what was sampled: mutation ran on a sampled set of modules per repo |
+| `{repos[i].footprint_overhead_pct}` | whole-repo cost of `measure --per-test` over a plain run |
+| `{repos[i].false_positives.count}` `.notes` | findings the benchmark owner judged wrong, shown honestly |
+
+Semantics (agreed with the benchmark owner): `zero_kill`, `shadowed` and
+`offenders` percentages are over `tests_in_scope`, so the copy says **"in the
+sampled modules"** next to every such figure (or shows the scope); `dry_pairs`
+and `footprint_overhead_pct` are whole-repo; `offender_seconds/minutes` are the
+summed JUnit durations of zero-kill plus shadowed tests; granularity may also
+be `line` (Python degraded tier); any field that could not be measured is
+`null` and renders as `—` with the `pending` chip.
+
+Bound data (2026-11-07, five repos): the pooled shares (`summary.offenders_pct`
+and friends) are dominated by one repo and are **never** a headline figure; the
+hero uses the per-repo medians (`summary.median_repo_offenders_pct`,
+`.median_repo_shadowed_pct`) and shows `summary.headline_note` verbatim under
+the numbers. Examples are featured only with `verdict: real` (or labelled
+`plausible`), never a false positive; the hand-checked tally (`checked` →
+real · plausible · false positives) and the `false_positives.classes` are
+shown beside them.
+
+Granularity is named per language (python branch, go block, java probe,
+rust region, js/ts branch) or "coverage units" when mixed. Accuracy rules
+that the copy must keep: **exit 3 = a test with zero kills, or shadowed**; a
+zero-unique test the cover still needs is *reported, not an offender*;
+footprint findings are **advice** and never change the exit code.
+
+### 18.2 Boards (desktop 1440 × 900 unless noted)
+
+- **T0 · hero.** Kicker `§ tests · test elimination · measured on open-source
+  suites`. Headline (typed): `Most suites carry tests that prove nothing.
+  Measured, not guessed.` Lede: one sentence on the method (run the suite
+  with per-test coverage, attribute every killed mutant to the tests that
+  failed, keep the minimal cover). Right: 2 × 2 numbers:
+  `{summary.median_repo_offenders_pct}` *of tests could go · median repo · in
+  the sampled modules* (molten) · `{summary.tests_total}` *tests measured ·
+  {summary.repos} repos · {summary.tests_in_scope} in scope* ·
+  `{summary.median_repo_shadowed_pct}` *shadowed by other tests · median repo ·
+  in the sampled modules* · `{summary.dry_pairs_excluding_empty_stubs}`
+  *look-alike test pairs · empty stubs excluded*; under them
+  `{summary.headline_note}` verbatim (ash). Foot
+  line: `{summary.languages} · zero kills or shadowed = exit 3 · footprints are
+  advice`. Status bar: provenance `{generated_at} · coderefinery
+  {coderefinery_version}` and `exit 3`.
+- **T1 · the numbers.** Kicker `§01 · per repo`. Headline `The same gate,
+  five languages, real suites.` A table, one row per repo: repo · language ·
+  tests · zero kills · shadowed · re-tested · only guard · same path · same
+  assertion · dry pairs · suite time · time on offenders, plus a `status`
+  chip (complete / sampled / partial), the scope (modules · tests in scope ·
+  mutants run) and the repo's first caveat as a muted line under the row.
+  Sources line links `docs/benchmarks.md` and the JSON. The quoted examples
+  moved to their own card, **§02 · hand-checked** (the table no longer leaves
+  room): featured rows with finding chip, `detail` verbatim and `note`, and the
+  false-positives block beside them.
+- **T2 · the walkthrough (dive, 5 states, pinned).** Kicker `▼ inside the
+  tests gate · 0n/05`. Left: CLI/agent session pane; right: outputs pane;
+  hint box under the title as in § 13.3. The code shown is the real fixture
+  `fixtures/python-footprints` (QuoteService → PricingService) and the quoted
+  lines are the exact report text from `cmd/coderefinery/footprints_e2e_test.go`.
+  1. **Run with footprints.** `$ coderefinery measure --per-test --mutants` → JUnit
+     results plus a per-test coverage footprint. Outputs: the footprint of one
+     test (units run) next to its targets. Hint: *what a test runs is not what
+     it checks.*
+  2. **Attribute the kills.** `$ coderefinery refine --only gaps` → each killed
+     mutant credited to the tests that failed. Outputs: the kill matrix, tests
+     × mutants, dots for kills; the two survivors flagged. Hint: *a kill is the
+     only proof a test can fail.*
+  3. **Cover and shadow.** `$ coderefinery refine --only kills,levels` → kills, unique, greedy set
+     cover, `shadowed by`. Outputs: the per-test table (kills · unique ·
+     shadowed by · level) with the fixture's real rows; the `Offenders: 1 test
+     kills nothing, 4 tests are shadowed` footer; `exit 3`. Hint: *zero kills or
+     shadowed fails. Zero unique but needed by the cover is reported, kept.*
+  4. **Footprints: runs × checks.** Same run, the footprint sections verbatim:
+     `Re-tested dependencies`, `Only guard of a dependency`, `Same path, same
+     checks`, `Same assertion`. Outputs pane shows the four findings with
+     their action lines (assert own behaviour or stub · move the check down ·
+     merge or parametrize · parametrize or keep one). Hint: *advice, not a
+     verdict: the exit code does not move.*
+  5. **Look-alikes.** `$ coderefinery refine --only dups` → normalised syntax trees,
+     Jaccard ≥ 0.8 → `DUPLICATE`, parametrize. Outputs: a pair with its score.
+     Then the agent's actions on the fixture: delete the zero-kill test, delete
+     the shadowed ones that guard no seam, parametrize the pair, move the
+     shipping check down into the pricing tests; re-run → `exit 0`. Hint: *two
+     lenses, one suite: what looks alike, what catches alike.*
+  Depth gauge marks: run · attribute · cover · footprints · dry.
+- **T3 · what the agent does with it.** Kicker `§03 · per finding`. A table
+  from `skills/coderefinery/references/testing.md` "Per-row actions": finding ·
+  rule · action · keeps the exit code? Rows: zero kills → delete (exit 3);
+  shadowed → delete unless it guards a seam, keep-lower (exit 3); zero unique,
+  needed → keep (reported); re-tested dependency → assert own behaviour or
+  stub (advice); only guard → move the check down (advice); same path →
+  merge/parametrize (advice); same assertion → parametrize (advice); dry pair
+  → parametrize (dry exit 0, verdict in report). Right: the proving-a-deletion
+  rule (delete, re-run mutate, survivors must not rise).
+- **T4 · CTA.** `$ coderefinery measure --per-test --mutants && coderefinery
+  refine` in one slab, install line, links to
+  `docs/design-tests.md`, `docs/design-footprints.md`, `docs/benchmarks.md`.
+- **Phone boards** TP0 (hero) and TP2 (walkthrough state 3) per § 17.
+
+### 18.3 Motion
+
+T0 mounts on load like the home hero (numbers roll from `—` only when bound).
+T1's table rows reveal as blocks (§ 0c text → box → support); example rows
+type. T2 is a dive: § 13 geometry, five states, the kill matrix dots pop in
+column order in state 2, the cover is drawn in state 3 (chosen tests get a
+molten rule, shadowed ones dim and gain their `shadowed by` tag), state 4
+draws leader lines from a finding to the test it names, state 5 types the
+agent's edits and the exit flips 3 → 0 with the verdict flash. Phone: the
+five states stacked as deck cards (§ 17.4).
+
+## 19. CLI redesign · measure → assay → refine · copy mapping
+
+The command surface changed (docs/product-direction.md, docs/design-cli.md).
+`crap`, `dry`, `mutate`, `test`, `tests`, `react` and their flags no longer
+exist. Every place on the site that names a command, a flag, an exit code or
+an output file follows this section; the design boards and reference copy
+follow the site. Facts come from `docs/design-cli.md` §2, §4, §5 and
+`docs/product-direction.md` §3, §5, §8, §9; wording uses the glossary (§8).
+
+### 19.1 Commands and files
+
+| old on the site | new |
+|---|---|
+| `coderefinery crap --changed --threshold 9.9999` | `coderefinery measure --changed` then `coderefinery assay --changed` (CRAP offends at ≥ 10 by default; tune with `--set thresholds.crap=8`, never a 9.9999 idiom) |
+| `coderefinery dry --changed` (score ≥ 0.8 → `DUPLICATE`, exit 0) | `coderefinery assay --changed` dry section (score ≥ `thresholds.dry` 0.8 is a finding, **exit 3**) |
+| `coderefinery mutate --changed [--use-existing-coverage]` | `coderefinery measure --changed --mutants` then `coderefinery refine --changed` (survivors in the gaps section, exit 3) |
+| `coderefinery test --footprints` · `mutate --attribute` · `coderefinery tests [--group]` · `dry --tests` | `coderefinery measure --per-test --mutants` · (attribution always on) · `coderefinery refine [--group]` · `refine --only dups` |
+| `.metrics/*.edn`, `.metrics/tests/`, `.metrics/mutate/` | `.coderefinery/coderefinery.db` (the store, git-ignored); `coderefinery export --json` for one document; config, history and decisions in `.coderefinery/` are committed |
+| the hook: `crap … && dry … && mutate …` | `coderefinery measure --changed --mutants && coderefinery assay --changed && coderefinery refine --changed` |
+| "byte-identical to Uncle Bob's crapper, dryer, mutator" | "same numbers as Uncle Bob's crapper, dryer and mutator, checked against the originals" (byte compatibility is dropped; the value oracle remains) |
+
+### 19.2 Exit codes (every command)
+
+0 ok · 1 usage/config/git error · **2 cannot measure** (a test or build
+failed, no results, a missing tool) · **3 gate failed** (an unaccepted finding
+at or over threshold; in `diff`, a regression) · **4 not judged** (a required
+layer is missing or stale). Consequences for existing copy: a CRAP offender
+is **exit 3** (was 2); a duplicate pair at ≥ 0.8 is **exit 3** (was a report
+at exit 0); a survivor is exit 3 (unchanged); zero-kill or shadowed tests are
+exit 3 (unchanged); footprint findings, levels and untested arms stay advice.
+A test or build failure during `measure` is exit 2. "A section that is not
+judged never counts as clean" may appear where a reader could assume it does.
+
+### 19.3 Where it lands
+
+- **Hero (P0)**: install box unchanged; foot line uses the new parity wording.
+- **P1**: no commands.
+- **P2 / P4 gate table**: three rows become the three layers: *measure* (what
+  the tests do: results, coverage, footprints, kill matrix) · *assay* (CRAP,
+  duplicates, JSX, React) · *refine* (survivors, zero-kill, shadowed,
+  re-tested, copies, levels). Refusals and exit codes per §19.2. P4's CTA
+  bridge types `$ coderefinery measure --changed`.
+- **Dive K1–K4**: the session runs, in order: K1 `measure --changed` then
+  `assay --changed` (CRAP 50.5 ≥ 10, exit 3); the agent splits; re-run →
+  exit 0. K2 `assay --changed` dry section: `score 0.91 ≥ 0.80`, exit 3; the
+  agent merges; re-run → exit 0. K3 `measure --changed --mutants` then
+  `refine --changed`: two survivors, exit 3; the agent writes the two tests;
+  re-run → killed 12 survived 0, exit 0. K4 `refine --changed` kills section:
+  zero-kill and shadowed, exit 3; the agent deletes and parametrizes; re-run →
+  exit 0. Output lines are the real formats of the new commands (each finding
+  with its short id), captured by running the built binary on a scratch copy
+  of the fixtures, never typed from memory. The depth-gauge marks keep the
+  gate names (crap · dry · mutate · tests) as *concepts*; the pane bars and
+  status lines name the commands.
+- **§06 numbers**: headline `Same numbers as the originals. A fraction of the
+  time.`; the install facts list `measure · assay · refine` where they listed
+  commands.
+- **§07 teaser and /math**: formulas unchanged; status bars and "→ exit N"
+  per §19.2 (crap → exit 3, dry → exit 3); the mutate states name
+  `measure --mutants` + `refine`; the tests states name `refine`. Threshold
+  text: "offends at 10 or more", never 9.9999.
+- **§08 setup**: the hook command per §19.1; the transcript's hook line is
+  `PreToolUse hook · coderefinery measure --changed --mutants && assay && refine`
+  (or the shortest truthful form that fits), `killed 12 survived 0 · exit 0`
+  stays; steps mention the store is git-ignored and config/history/decisions
+  are committed.
+- **/agents**: A1 loop and A2 verdict table name the new commands and exit
+  codes (add exit 4 "not judged: run measure --mutants" as a row); A4 "same
+  numbers everywhere" replaces "byte-identical"; `.coderefinery/` replaces
+  `.metrics/*.edn`.
+- **/tests**: pipeline is `measure --per-test --mutants` → `refine`
+  (+ `refine --only dups`); the dive states' commands and outputs are
+  re-captured from the built binary on `fixtures/python-footprints`; the
+  benchmark table keeps the JSON until the re-benchmark replaces it.
+- **Stream events** (hero): chip texts that name a command use the new ones.
+
+### 19.4 Story additions (proposed, not yet designed)
+
+product-direction §10 adds two beats the site does not tell yet: **the
+ratchet** (on a pull request only what changed is measured; new problems
+fail, old debt never blocks, every improvement becomes the floor; the example
+block in §5) and **on the record** (`coderefinery decide accept <finding>
+--why "…"`). They belong between P4 and the dive as two cards, or as one card
+with the example block as its visual. Pending the owner's call.
+
+## 20. Two new cards and the numbers correction (owner-approved, 2026-11-09)
+
+Source of truth: `docs/product-direction.md` §12 (numbers), §13 (CI use) and
+§13.9 (the story for the site). Anything §13.9 marks *illustration* or
+*example* says so on the card; every real number cites its source and date.
+
+### 20.1 Card "ratchet" (new, between P4 and the dive; kicker `§05 · the ratchet`)
+
+Headline (typed): **A pull request is judged against main, not against
+perfection.** Three beats as three columns (text → box → support):
+1. *The pull request pays for what it touches.* `diff` runs only the tests
+   whose footprint touches the change and mutates only the functions it
+   edited. Figure: flask, one function changed, **2.7 s against 370.3 s**
+   for the full mutation run (0.7 %); five repos **0.7 to 4.6 %**. Small
+   type: ripgrep 100.2 %, a known bug. Source line:
+   `bench/results/tests-elimination.json · 2026-11-09`.
+2. *New debt fails, old debt does not.* The `diff` output block
+   (`ratchet: FAIL · 1 new · 1 worsened · 2 fixed · 1 unchanged`, the new
+   offender `crap … 182.0` in the failing block), copied from the repo's
+   diff reference and labelled **documented example output on a fixture**.
+3. *Every fix moves the floor.* The three-outcomes table from
+   product-direction §5 (290 → 291 fail · 290 → 288 pass, floor moves ·
+   290 → 290 pass) labelled **example**, with the exit codes 0 / 3 / 4 and
+   the rules: worsened warns by default, newly judged warns, not judged is
+   exit 4.
+Footer facts (status bar or a facts line): a bundle of about 3 MB per
+commit, 30 kept; this repository's full mutation run is 14,340 sites at about
+35 s each, so a pull request could never run it; the weekly run re-judges
+what changed. A compact "how it runs in CI" strip under the beats: push to
+main → `measure --per-test` · `assay --report-only` · `refine --report-only`
+· `export --bundle`; pull request → `diff --base <merge base> --base-bundle`;
+weekly → survivors confirmed. The minimal workflow (§13.8) is linked, not
+printed.
+
+### 20.2 Card "decisions on the record" (new, after the ratchet; kicker `§06 · on the record`)
+
+Headline (typed): **Some findings are the right call. Say so, with your
+name.** Beats:
+1. The command `coderefinery decide accept a7285647 --why "parser is complex
+   by nature" --expires 2027-03-01` and the real line it writes (from
+   `fixtures/go`, 2026-11-09, product-direction §13.4), shown as a one-line
+   JSON record: who, why, at, expires.
+2. Reviewed like code: the line lives in a committed file, so it is a diff
+   in the pull request; the report lists the finding as `accepted (matheus:
+   parser is complex by nature)` and the gate skips it.
+3. It expires: after the last day the finding gates again; `decide list
+   --stale` shows decisions whose finding is gone. Why the card exists, with
+   the real number: of 34 findings re-read in the test code, **6 were false
+   positives (17.6 %)**, down from 12 of 34 two days earlier, and 11 were
+   real (`bench/results/tests-elimination.json`, 2026-11-09). A tool that is
+   sometimes wrong needs a way to be overruled on the record.
+Never show a count of accepted decisions: no real decision log exists yet.
+
+Section numbering shifts: §05 ratchet, §06 on the record, the numbers card
+becomes §07, the teaser §08, setup §09. The hero stream, P4 bridge and deck
+order follow.
+
+### 20.3 Home numbers (product-direction §12.2, §12.3)
+
+- Strip: `3.8×` "CRAP, 12 repos · vs upstream, 2026-11-03"; `120×` "dry on
+  django · vs upstream, 2026-11-03"; the `5.0×` tile is relabelled
+  "`mutate --scan` · vs upstream, 2026-11-03" (it is not `measure --plan`);
+  `36/36` becomes **"36 of 39 byte-identical on 12 repos, 2026-11-03"** or
+  "36 fixture cases, same numbers". The §07 numbers card carries the label
+  "measured against upstream ub-mode, 2026-11-03, ubgate 12becbc" and says
+  these are a record, not the speed of measure/assay/refine.
+- Dive K2: the pair scores **1.00** (an exact copy under another name:
+  `f3cdba0d 1.00 src/shop/reports.py:4-12 src/shop/reports.py:15-23`,
+  `coderefinery assay --only dry` in `fixtures/python`); alternative 0.82 on
+  `fixtures/typescript` (`da8bfff1 0.82 src/stats.ts:1-11 src/stats.ts:13-23`).
+  The hint's "20 of 22" goes; the formula line shows the real score.
+- Dive K3: **7 mutants: 6 killed, 1 survived, 0 uncovered** (`measure
+  --per-test --mutants` then `refine --only gaps` in
+  `fixtures/python-footprints`); survivor `6b38cb2a src/shop/quote.py:12
+  shop.quote.QuoteService/quote survived: + -> -`, plus one untested arm
+  `6b6666ee` quote.py:9. The "after" (all killed) was not measured: the card
+  shows the agent writing the test and says the re-run is illustrative, or
+  ends on the survivor and the test to write.
+- Dive K4: **8 tests, 6 killed mutants (6 attributed): 1 kills nothing, 4
+  shadowed** (`refine --only kills,dups`, same store): zero-kill
+  `test_negative_totals_are_rejected` (`31aeafc6`); shadowed
+  `test_vip_quote_total`, `test_three_items_are_counted`,
+  `test_two_items_are_counted`, `test_big_orders_ship_free`. Drop the 0.93
+  copies line: the fixture has no duplicated test pairs.
+- Each dive card cites its fixture run in its status bar or hint
+  (`fixtures/python-footprints · 2026-11-09`). The billing narrative may stay
+  for K1 (CRAP 50.5 is the formula's own result) but K2–K4 switch to the
+  fixture's real files and ids so the home page and /tests agree. If any
+  billing framing remains it is labelled an illustrative session.
+- /math and the teaser repeat the same numbers (dry 1.00 or 0.82, mutate 7/6/1,
+  tests 8/6/1/4) wherever they quoted 0.91, 12/10/2 or 7/12/2/0.
+
+### 20.4 /tests rebind and the fzf note
+
+The JSON is now the final run (2026-11-09, six repos including ripgrep,
+`summary.medians.*`, `summary.false_positives` with `over_the_34`, `impact`
+per repo). Rebind: hero median offenders `summary.medians.repo_offenders_pct`
+(88.15), shadowed `summary.medians.repo_shadowed_pct`, tests 4,134 measured ·
+6 repos · 2,307 in scope, dry pairs 217 excluding stubs; false positives
+block from the new structure (41 checked, 11 false positives 26.8 %; over the
+34 carried: 6, 17.6 %; 12 real, 11 plausible, 6 fixed). Add the impact-mode
+row or column per repo (`impact.share_pct` or seconds) since the ratchet card
+cites it. Wherever a trend across runs is shown, say: **fzf's drop from
+76.5 % to 29.2 % comes from folding fuzz seeds onto their target (153 → 48 in
+scope), not from better tests**; read trends only where the scope held
+(flask, commons-cli, bytes). ripgrep ran single-threaded; say so in its
+caveats (the JSON carries them).

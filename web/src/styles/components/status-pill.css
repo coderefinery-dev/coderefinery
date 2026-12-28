@@ -1,8 +1,0 @@
-/* StatusPill (src/components/status-pill.ts). Lamp colours from motion.css: --lamp-c, --lamp-glow. */
-.pill { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.pill__verdict { display: flex; align-items: center; gap: 8px; color: var(--lamp-c); }
-.pill__mark { display: block; transform: translateY(0.5px); flex-shrink: 0; width: 8px; height: 8px; background: var(--lamp-c); box-shadow: var(--lamp-glow); transition: box-shadow 120ms ease-out; }
-.pill__word { font-family: var(--f-num); font-weight: 400; font-size: 11px; line-height: normal; letter-spacing: 1px; white-space: nowrap; }
-.pill__detail { width: 100%; font-family: var(--f-code); font-weight: 400; font-size: 12px; line-height: 13px; color: var(--ash); }
-/* narrow page: labels at 12 px */
-html[data-narrow] .pill__word { font-size: 12px; }

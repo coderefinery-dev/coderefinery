@@ -1,8 +1,8 @@
-// Copies the forge's two owner files into web/src/gl so there is ONE source for each:
+// Copies the forge shader (the owner's file) into web/src/gl so there is ONE source:
 //   designs/shaders/molten-metal.glsl  -> web/src/gl/molten-metal.glsl
-//   designs/exports/v4/poses.json      -> web/src/gl/poses.json
+// The poses live in web/src/gl/poses.json itself (edit it there).
 // Run by the Vite plugin in vite.config.ts on every dev start / build (and on change while the dev server runs),
-// or by hand: `npm run sync:forge`. Never edit the copies: edit the sources.
+// or by hand: `npm run sync:forge`. Never edit the copy: edit the source.
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,7 +12,6 @@ const repo = resolve(web, "..");
 
 export const FORGE_SOURCES = [
   [resolve(repo, "designs/shaders/molten-metal.glsl"), resolve(web, "src/gl/molten-metal.glsl")],
-  [resolve(repo, "designs/exports/v4/poses.json"), resolve(web, "src/gl/poses.json")],
 ];
 
 /** Copy each source whose content differs from its copy; returns the copies written. */

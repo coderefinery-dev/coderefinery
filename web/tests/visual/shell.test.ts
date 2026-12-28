@@ -6,7 +6,7 @@ import { launch, newPageAt, yAt } from "./harness";
  * Page shell geometry (src/page): the sections are 1440-wide blocks at their natural design height, in flow, all
  * scaled by S = min(1.5, vw / 1440); the page never scrolls sideways. Geometry asserts only, no screenshots.
  */
-const KEYS = ["hero", "inspection", "answer", "steps", "impact", "setup", "legacy", "release"];
+const KEYS = ["hero", "why", "habits", "walkthrough", "gate", "time", "setup", "trust", "close"];
 const widths = [1024, 1280, 1440, 1920, 2560];
 
 describe("page shell", () => {
@@ -57,13 +57,13 @@ describe("page shell", () => {
     await page.context().close();
   });
 
-  test("settled page: design heights in page order (stub heights until each section lands)", async () => {
+  test("settled page: design heights in page order (the walkthrough stacks its three beats)", async () => {
     const page = await newPageAt(browser, 1440, 900);
     await page.goto(`${baseUrl}/?settled=1`, { waitUntil: "load" });
     await page.waitForFunction(() => document.documentElement.dataset.ready === "1");
     const heights = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".slot__box")].map((b) => b.offsetHeight));
-    expect(heights).toHaveLength(KEYS.length);
-    for (const h of heights) expect(h).toBeGreaterThan(300);
+    // every stage is 900 design px; the settled walkthrough is its three beats stacked, one stage each
+    expect(heights).toEqual([900, 900, 900, 2700, 900, 900, 900, 900, 900]);
     // no stage, no snap when settled
     expect(await page.evaluate(() => document.querySelectorAll(".slot__stage").length)).toBe(0);
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollSnapType)).toBe("none");
@@ -85,12 +85,12 @@ describe("page shell", () => {
     const start = await read();
     expect(start).toMatchObject({ top: 0, width: 1440, ticks: KEYS.length - 1, past: 0 });
     expect(start.fill).toBeLessThan(0.01);
-    const mid = await yAt(page, "steps", 0.8);
+    const mid = await yAt(page, "walkthrough", 0.8);
     await page.evaluate((v) => window.scrollTo({ top: v, behavior: "instant" }), mid);
-    const atSteps = await read();
-    expect(atSteps.fill).toBeGreaterThan(0.2);
-    expect(atSteps.fill).toBeLessThan(0.8);
-    expect(atSteps.past).toBe(KEYS.indexOf("steps"));
+    const atWalk = await read();
+    expect(atWalk.fill).toBeGreaterThan(0.1);
+    expect(atWalk.fill).toBeLessThan(0.6);
+    expect(atWalk.past).toBe(KEYS.indexOf("walkthrough"));
     await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
     const end = await read();
     expect(end.fill).toBeCloseTo(1, 2);

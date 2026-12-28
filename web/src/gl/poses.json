@@ -1,35 +1,333 @@
 {
-  "_doc": "Shader poses from the Pen storyboard 'Shader journey · the forge across the page' (us68S). Each pose = base + overrides. Values are starting points the owner may tune. Shader: designs/shaders/molten-metal.glsl.",
-  "base": {"u_steel":"#000000","u_molten":"#a33900","u_core":"#ffa703","u_speed":0.05,"u_scale":5.56,"u_heat":0.64,"u_grid":72.48,"u_warp":0,"u_shade":0.88,"u_heatX":0.92,"u_heatY":0.95,"u_spread":1,"u_form":1,"u_blockX":0.62,"u_blockY":0.71,"u_blockW":0.366,"u_blockH":0.694,"u_lightAz":45,"u_lightEl":42,"u_lightInt":1.4,"u_lightCol":"#F2F4FF","u_spin":32.4,"u_tilt":-24,"u_autoSpin":0,"u_glow":0.6,"u_glowCol":"#FF6A1A","u_dam":0,"u_damLayers":14,"u_damTwist":1},
-  "poses": {
-    "hero.top":        {"u_form":0},
-    "hero.blobs":      {"u_form":0.48,"u_blockX":0.72,"u_blockY":0.8,"u_blockH":0.48},
-    "section.arrive":  {"u_blockX":0.78,"u_blockY":0.5,"u_blockH":0.6,"u_spin":70,"u_lightAz":140,"u_lightEl":48,"u_lightInt":1.45,"u_glow":1.1,"u_shade":0.5},
-    "section.stagger": {"u_blockX":0.88,"u_blockY":0.72,"u_blockH":0.45,"u_spin":130,"u_lightAz":220,"u_glow":0.8,"u_shade":0.75},
-    "section.read":    {"u_blockX":0.9,"u_blockY":0.96,"u_blockH":0.45,"u_spin":150,"u_lightAz":110,"u_lightEl":50,"u_lightInt":1.35,"u_glow":0.5,"u_shade":1},
-    "inspection.read": {"u_steel":"#110B09","u_blockX":0.93,"u_blockY":0.97,"u_blockH":0.4,"u_spin":90,"u_glow":0.4},
-    "liquid.inspection": {"u_form":0.55,"u_speed":0.03,"u_heat":0.28,"u_spread":0.7,"u_heatX":1.15,"u_heatY":1.15,"u_warp":0,"u_shade":1,"u_glow":0.8,"u_blockX":0.82,"u_blockY":1.0,"u_blockH":0.42},
-    "liquid.answer":   {"u_form":0.54,"u_speed":0.04,"u_heat":0.4,"u_spread":0.9,"u_heatX":1.05,"u_heatY":1.1,"u_shade":1,"u_glow":0.7,"u_blockY":1.0,"u_blockH":0.38},
-    "steps.01":        {"u_form":0.45,"u_blockX":0.88,"u_blockY":0.98,"u_blockH":0.4,"u_spin":150,"u_glow":0.8,"u_dam":0},
-    "steps.02":        {"u_form":0.55,"u_blockX":0.88,"u_blockY":0.98,"u_blockH":0.4,"u_spin":175,"u_glow":0.75,"u_dam":0.5,"u_damLayers":6,"u_damTwist":0.4},
-    "steps.03":        {"u_form":1,"u_blockX":0.88,"u_blockY":0.78,"u_blockH":0.4,"u_spin":200,"u_glow":0.7,"u_dam":0.8,"u_damLayers":12,"u_damTwist":0.8},
-    "steps.04":        {"u_form":1,"u_blockX":0.88,"u_blockY":0.7,"u_blockH":0.45,"u_spin":225,"u_glow":0.8,"u_dam":0.9,"u_damLayers":20,"u_damTwist":1.2},
-    "steps.05":        {"u_form":1,"u_blockW":0.42,"u_blockX":0.86,"u_blockY":0.5,"u_blockH":0.5,"u_spin":250,"u_lightEl":55,"u_lightInt":1.8,"u_glow":1.4,"u_dam":1,"u_damLayers":32,"u_damTwist":1.8},
-    "impact.read":     {"u_steel":"#110B09","u_lightInt":1.1,"u_blockX":0.14,"u_blockY":0.97,"u_blockH":0.4,"u_spin":300,"u_glow":0.4,"u_dam":1,"u_damLayers":32,"u_damTwist":1.8},
-    "release":         {"u_blockX":0.78,"u_blockY":0.55,"u_blockH":0.62,"u_spin":392.4,"u_lightEl":50,"u_glow":0.9,"u_dam":1,"u_damLayers":32,"u_damTwist":1.8}
+ "_doc": "Forge poses for the v5 page (Pen frame 'v5 · website', b1n0n); this file is the source. Each pose = base + overrides. Coordinates are fractions of the viewport (x from the left, y from the top; values past 1 park the centre off screen). Every pose is a rest pose: u_scale 0.72, heat 0.8, spread 0.9, with the heat centre (u_heatX/Y) and the metal (u_blockX/Y/W/H, u_form) in the section's clean area, never under text. Shader: designs/shaders/molten-metal.glsl (unchanged). habits (2026-12-25): spread 0.85 -> 0.9 (the rest contract) and the liquid moved up and shrunk (u_blockY 0.24 -> 0.1, u_blockH 0.4 -> 0.24, u_heatY 0.22 -> 0.06) so its blobs clear the three habit columns at 1440 x 900 (the blobs hang well below u_blockY). walkthrough.measure (2026-12-25): heat centre 0.8 / 0.3 -> 0.93 / 0.18 (metal unchanged) so its lava veins stay clear of the text column's right edge (ground max behind it <= ~0.34 over many u_time samples, was up to 0.49).",
+ "base": {
+  "u_steel": "#000000",
+  "u_molten": "#a33900",
+  "u_core": "#ffa703",
+  "u_speed": 0.05,
+  "u_scale": 0.72,
+  "u_heat": 0.8,
+  "u_grid": 72.48,
+  "u_warp": 0,
+  "u_shade": 0.88,
+  "u_heatX": 0.92,
+  "u_heatY": 0.95,
+  "u_spread": 0.9,
+  "u_form": 1,
+  "u_blockX": 0.62,
+  "u_blockY": 0.71,
+  "u_blockW": 0.366,
+  "u_blockH": 0.694,
+  "u_lightAz": 45,
+  "u_lightEl": 42,
+  "u_lightInt": 1.4,
+  "u_lightCol": "#F2F4FF",
+  "u_spin": 32.4,
+  "u_tilt": -24,
+  "u_autoSpin": 0,
+  "u_glow": 0.6,
+  "u_glowCol": "#FF6A1A",
+  "u_dam": 0,
+  "u_damLayers": 14,
+  "u_damTwist": 1
+ },
+ "rest": {
+  "u_scale": 0.72,
+  "u_heat": 0.8,
+  "u_spread": 0.9
+ },
+ "poses": {
+  "hero": {
+   "u_scale": 0.72,
+   "u_heat": 0.8,
+   "u_spread": 0.9,
+   "u_heatX": 0.72,
+   "u_heatY": 1.26,
+   "u_form": 0.48,
+   "u_blockX": 0.77,
+   "u_blockY": 0.86,
+   "u_blockW": 0.366,
+   "u_blockH": 0.48
   },
-  "shapes": {
-    "_doc": "Block proportions of the sections that show the block (the hero, inspection and answer stay liquid: no shape; u_blockW = the box's width, the shader keeps its height and depth; u_blockH = its size on screen). Applied to the section's poses by web/src/page/forge/poses.ts: u_blockW to arrive and read (steps: every step), u_blockH to the read pose only (the arrive poses keep their size); a step pose with its own u_blockW keeps it (steps.05 peeks past the STOP card). Read poses stay where they are (X / Y), clear of the text.",
-    "steps":      {"u_blockW":0.27},
-    "impact":     {"u_blockW":0.72,"u_blockH":0.28},
-    "setup":      {"u_blockW":0.44,"u_blockH":0.42},
-    "legacy":     {"u_blockW":0.66,"u_blockH":0.36},
-    "release":    {"u_blockW":0.366,"u_blockH":0.62}
+  "why": {
+   "u_scale": 0.72,
+   "u_heat": 0.8,
+   "u_spread": 0.9,
+   "u_heatX": 0.18,
+   "u_heatY": 0.72,
+   "u_form": 0.55,
+   "u_blockX": 0.2,
+   "u_blockY": 0.66,
+   "u_blockW": 0.366,
+   "u_blockH": 0.46,
+   "u_shade": 1,
+   "u_glow": 0.8
   },
-  "notes": [
-    "steps.02 and steps.04 are interpolated from the storyboard (cards exist for 01, 03, 05 and the Damascus row).",
-    "Sections without their own card (answer, setup, legacy) use section.arrive / section.stagger / section.read, with u_steel #110B09 for legacy and Damascus at the gate values after the steps block.",
-    "Spin accumulates +120 degrees per section boundary on top of the pose spin; it never runs backwards except when the reader scrolls back.",
-    "Revised narrative: the hero never forms the block (lake -> floating blobs, hero.blobs, swayed by web/src/page/forge/life.ts); inspection keeps the lava calm and dim (heat parked off the bottom-right corner) and puts the instability on the metal: drifting blobs that split and join, with a hot / cold cycle on their glow and light (liquid.inspection + life.ts); answer calmer, thicker blobs (liquid.answer); steps 01-02 blobs, 03 forms the block, 05 shines (u_lightInt 1.8). Impact onwards: the block in its section shape (shapes)."
-  ]
+  "habits": {
+   "u_scale": 0.72,
+   "u_heat": 0.8,
+   "u_spread": 0.9,
+   "u_heatX": 0.8,
+   "u_heatY": 0.06,
+   "u_form": 0.5,
+   "u_blockX": 0.8,
+   "u_blockY": 0.1,
+   "u_blockW": 0.366,
+   "u_blockH": 0.24,
+   "u_shade": 1,
+   "u_glow": 0.8
+  },
+  "walkthrough.measure": {
+   "u_scale": 0.72,
+   "u_heat": 0.8,
+   "u_spread": 0.9,
+   "u_heatX": 0.93,
+   "u_heatY": 0.18,
+   "u_form": 0.5,
+   "u_blockX": 0.8,
+   "u_blockY": 0.3,
+   "u_blockW": 0.27,
+   "u_blockH": 0.42,
+   "u_spin": 200
+  },
+  "walkthrough.assay": {
+   "u_scale": 0.72,
+   "u_heat": 0.8,
+   "u_spread": 0.9,
+   "u_heatX": 0.8,
+   "u_heatY": 0.3,
+   "u_form": 1,
+   "u_blockX": 0.8,
+   "u_blockY": 0.3,
+   "u_blockW": 0.27,
+   "u_blockH": 0.42,
+   "u_spin": 200,
+   "u_glow": 0.7,
+   "u_dam": 0.5,
+   "u_damLayers": 8,
+   "u_damTwist": 0.6
+  },
+  "walkthrough.refine": {
+   "u_scale": 0.72,
+   "u_heat": 0.8,
+   "u_spread": 0.9,
+   "u_heatX": 0.8,
+   "u_heatY": 0.3,
+   "u_form": 1,
+   "u_blockX": 0.8,
+   "u_blockY": 0.3,
+   "u_blockW": 0.42,
+   "u_blockH": 0.42,
+   "u_lightEl": 55,
+   "u_lightInt": 1.8,
+   "u_spin": 200,
+   "u_glow": 1.4,
+   "u_dam": 1,
+   "u_damLayers": 32,
+   "u_damTwist": 1.8
+  },
+  "gate": {
+   "u_scale": 0.72,
+   "u_heat": 0.8,
+   "u_spread": 0.9,
+   "u_heatX": 0.79,
+   "u_heatY": 0.46,
+   "u_form": 1,
+   "u_blockX": 0.79,
+   "u_blockY": 0.42,
+   "u_blockW": 0.5,
+   "u_blockH": 0.42,
+   "u_lightInt": 1.6,
+   "u_spin": 290,
+   "u_glow": 1.1,
+   "u_dam": 1,
+   "u_damLayers": 32,
+   "u_damTwist": 1.8
+  },
+  "time": {
+   "u_scale": 0.72,
+   "u_heat": 0.8,
+   "u_spread": 0.9,
+   "u_steel": "#110B09",
+   "u_heatX": 0.75,
+   "u_heatY": 0.84,
+   "u_form": 1,
+   "u_blockX": 0.75,
+   "u_blockY": 0.7,
+   "u_blockW": 0.72,
+   "u_blockH": 0.34,
+   "u_lightInt": 1.1,
+   "u_spin": 300,
+   "u_glow": 0.4,
+   "u_dam": 1,
+   "u_damLayers": 32,
+   "u_damTwist": 1.8
+  },
+  "setup": {
+   "u_scale": 0.72,
+   "u_heat": 0.8,
+   "u_spread": 0.9,
+   "u_heatX": 0.25,
+   "u_heatY": 0.86,
+   "u_form": 1,
+   "u_blockX": 0.25,
+   "u_blockY": 0.74,
+   "u_blockW": 0.44,
+   "u_blockH": 0.36,
+   "u_spin": 330,
+   "u_dam": 1,
+   "u_damLayers": 32,
+   "u_damTwist": 1.8
+  },
+  "trust": {
+   "u_scale": 0.72,
+   "u_heat": 0.8,
+   "u_spread": 0.9,
+   "u_heatX": 0.7,
+   "u_heatY": 0.95,
+   "u_form": 1,
+   "u_blockX": 0.7,
+   "u_blockY": 0.84,
+   "u_blockW": 0.66,
+   "u_blockH": 0.3,
+   "u_spin": 360,
+   "u_glow": 0.5,
+   "u_dam": 1,
+   "u_damLayers": 32,
+   "u_damTwist": 1.8
+  },
+  "close": {
+   "u_scale": 0.72,
+   "u_heat": 0.8,
+   "u_spread": 0.9,
+   "u_heatX": 0.8,
+   "u_heatY": 0.55,
+   "u_form": 1,
+   "u_blockX": 0.78,
+   "u_blockY": 0.5,
+   "u_blockW": 0.366,
+   "u_blockH": 0.62,
+   "u_lightEl": 50,
+   "u_spin": 392.4,
+   "u_glow": 0.9,
+   "u_dam": 1,
+   "u_damLayers": 32,
+   "u_damTwist": 1.8
+  }
+ },
+ "shapes": {
+  "_doc": "Metal per section. Liquid (u_form < 1, no box): hero, why, walkthrough.measure. Block (u_form 1) from assay on. u_blockW = the box's width (the shader keeps its height and depth), u_blockH = its size on screen.",
+  "hero": {
+   "metal": "liquid",
+   "note": "blobs low right, under the terminal (owner's pose)"
+  },
+  "why": {
+   "metal": "liquid",
+   "note": "left half, blobs swing hot / cold; the figures side stays dark"
+  },
+  "walkthrough": {
+   "metal": "liquid -> block",
+   "u_blockW": 0.27,
+   "note": "top right of the free column, above the output block, through all three beats: measure liquid, assay forms (u_form 0.5 -> 1), refine shines (u_blockW 0.42, light 1.8, Damascus full)"
+  },
+  "gate": {
+   "metal": "block",
+   "u_blockW": 0.5,
+   "u_blockH": 0.42,
+   "note": "forward and lit, right half"
+  },
+  "time": {
+   "metal": "flat bar",
+   "u_blockW": 0.72,
+   "u_blockH": 0.34,
+   "note": "low right, cooler light, furnace steel"
+  },
+  "setup": {
+   "metal": "brick",
+   "u_blockW": 0.44,
+   "u_blockH": 0.36,
+   "note": "low left, under the short text column"
+  },
+  "trust": {
+   "metal": "wide plate",
+   "u_blockW": 0.66,
+   "u_blockH": 0.3,
+   "note": "low right, under the figures"
+  },
+  "close": {
+   "metal": "block, hero framing",
+   "u_blockW": 0.366,
+   "u_blockH": 0.62,
+   "note": "the bookend: full Damascus block right of centre, turning once (360°)"
+  }
+ },
+ "transition": {
+  "_doc": "Between sections the forge erupts (storyboard nXdrn row 3). Window: content phase 90->100 of the outgoing section and 0->20 of the incoming one. u_scale 0.72 -> peak -> 0.72, ease-in-out, peak at the hand-over; heat 0.8 -> 1 and spread 0.9 -> 1.4 at the peak; the heat centre glides from the old clean area to the new one (mid point below). Landing: scale settles back to 0.72 over ~900 ms as the next section's main elements arrive. Reduced motion: no eruption, rest poses only.",
+  "peak": {
+   "u_scale": 1.7,
+   "u_heat": 1,
+   "u_spread": 1.4
+  },
+  "minorPeak": {
+   "u_scale": 1.2,
+   "u_heat": 1,
+   "u_spread": 1.4
+  },
+  "mid": {
+   "u_heatX": 0.5,
+   "u_heatY": 0.6
+  },
+  "easing": "ease-in-out",
+  "settleMs": 900,
+  "handovers": [
+   {
+    "from": "hero",
+    "to": "why",
+    "kind": "major"
+   },
+   {
+    "from": "why",
+    "to": "habits",
+    "kind": "minor"
+   },
+   {
+    "from": "habits",
+    "to": "walkthrough",
+    "kind": "major"
+   },
+   {
+    "from": "walkthrough",
+    "to": "gate",
+    "kind": "major"
+   },
+   {
+    "from": "gate",
+    "to": "time",
+    "kind": "minor"
+   },
+   {
+    "from": "time",
+    "to": "setup",
+    "kind": "minor"
+   },
+   {
+    "from": "setup",
+    "to": "trust",
+    "kind": "minor"
+   },
+   {
+    "from": "trust",
+    "to": "close",
+    "kind": "major"
+   }
+  ],
+  "beats": "Inside the pinned walkthrough (measure -> assay -> refine) there is no eruption: the pose interpolates at rest scale between the three snap points."
+ },
+ "notes": [
+  "Hero, walkthrough and the transition values are read from the layout storyboard frames (R6GV2: H3 o98kKP, W2 CIa6e, W3 Od8KE, W4 lAWs2, W5 mGvUG); the other sections from storyboard v5 panels (nXdrn), moved where the v5 layout leaves its clean area.",
+  "walkthrough.assay is the end of the beat (u_form 1); the W3 frame shows the join half way (u_form 0.85).",
+  "gate: the panel had the block low left; in the v5 frame the ratchet sits in the text column, so the whole right column is clean and the block moves there (same size, light and spin).",
+  "time: the panel's forge line says 'low left' but its shader pose and the v5 layout put the bar low right (the text column is on the left).",
+  "Spin accumulates +120 degrees per section boundary on top of the pose spin, as in v4; it never runs backwards except when the reader scrolls back."
+ ]
 }

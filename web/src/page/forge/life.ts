@@ -2,37 +2,36 @@ import type { Uniforms, Vec3 } from "./poses";
 import { hex } from "./poses";
 
 /**
- * The forge's life on top of the state machine (states.ts): uniform offsets only, the shader is untouched.
+ * The forge's life on top of the scrubbed poses (states.ts): uniform offsets only, the shader is untouched.
  * Every amplitude, period and duration of it is here.
  *
- * 0. FADE IN. The canvas fades in (opacity 0 -> 1, CANVAS_FADE_MS) on its first frame; the hero then pours in (lake
- *    -> floating blobs, tracks.ts FORM_MS) and stays liquid.
- * 1. BREATHING (idle). While no transition runs, slow incommensurate sines move the object as if it rested in heat:
- *    spin, tilt, a float of its centre and the light azimuth (highlights glide across the faces). Faded in over
- *    BREATH_FADE_MS once a transition has landed; zero from the first frame of the next transition (that transition
- *    starts from the uniforms on screen, breathing included, so nothing jumps). Nothing faster than MIN_PERIOD_S.
- * 2. MOODS (idle, same fade). Liquid states (target u_form < LIQUID_BELOW) sway their u_form (two sines) so the blobs
- *    split and merge: the hero slowly, inspection fast and jittery, answer calm. Inspection's metal also drifts
- *    (u_blockX) and runs a HOT / COLD cycle on the METAL only: glow, glow colour, light intensity and its form (hot =
- *    more molten, cold = crusting) swing between a cooling dull state and a bright hot one, irregularly (two sines).
- *    The lava (u_heat) never takes part: it stays calm and dim behind the text (the shader's u_spread / u_warp only
- *    move the lava, so the metal's instability is its form, drift and light).
- * 3. GLINT (every transition). The light azimuth sweeps +SWEEP_AZ through the middle of the transition and back.
- *    When a read pose lands: u_lightInt +LAND_GLINT over LAND_UP_MS, back over LAND_DOWN_MS. The gate (steps 05)
- *    lands with a stronger one (GATE_GLINT, GATE_SWEEP_AZ, GATE_DOWN_MS). Glints run on their own clock (never part of
- *    a transition's start values), so a transition that interrupts one lets it finish.
+ * 0. FADE IN. The canvas fades in (opacity 0 -> 1, CANVAS_FADE_MS) on its first frame: the hero's blobs fade in.
+ * 1. BREATHING (idle). While nothing moves (no hand-over, no beat switch, settled), slow incommensurate sines move the
+ *    object as if it rested in heat: spin, tilt, a float of its centre and the light azimuth (highlights glide across
+ *    the faces). Its weight fades in over BREATH_FADE_MS once things have settled and out over BREATH_OUT_MS when they
+ *    move again, so nothing jumps. Nothing faster than MIN_PERIOD_S.
+ * 2. MOODS (idle, same weight). Liquid states (target u_form < LIQUID_BELOW) sway their u_form (two sines) so the
+ *    blobs split and merge: the hero slowly, why hot and cold (below), the walkthrough's measure calm. Why's metal
+ *    also drifts (u_blockX) and runs a HOT / COLD cycle on the METAL only: glow, glow colour, light intensity and its
+ *    form (hot = more molten, cold = crusting) swing between a cooling dull state and a bright hot one, irregularly
+ *    (two sines). The lava (u_heat) never takes part: it stays calm behind the text.
+ * 3. GLINT. The light azimuth sweeps +SWEEP_AZ through the middle of every hand-over and beat switch and back. When a
+ *    section's rest lands (or the walkthrough's refine): u_lightInt +LAND_GLINT over LAND_UP_MS, back over
+ *    LAND_DOWN_MS. The gate's FAIL lamp lands with a stronger one (GATE_GLINT, GATE_SWEEP_AZ, GATE_DOWN_MS). Glints run
+ *    on their own clock.
  * 4. RE-FORM (section to section). The block softens and re-forms while its shape changes: u_form dips to
- *    1 - FORM_DIP at the midpoint (only where the target form is 1) and the Damascus twist rises +TWIST_RISE (only
- *    where u_dam > 0), so the pattern swirls.
+ *    1 - FORM_DIP at the hand-over's midpoint (only where the target form is 1) and the Damascus twist rises
+ *    +TWIST_RISE (only where u_dam > 0), so the pattern swirls through the eruption.
  *
- * Every transition curve is zero at both ends (sin^2), so a transition starts and lands without a jump.
+ * Every transition curve is zero at both ends (sin^2), so a hand-over starts and lands without a jump.
  */
 
 /** the canvas fades in over this on its first frame, ms */
 export const CANVAS_FADE_MS = 1200;
 
-/** breathing (and the moods) fade in over this once a transition has landed, ms */
+/** breathing (and the moods) fade in over this once things have settled, and out over BREATH_OUT_MS when they move, ms */
 export const BREATH_FADE_MS = 600;
+export const BREATH_OUT_MS = 200;
 /** no breathing component is faster than this, s (it must read as a block resting in heat, not as animation) */
 export const MIN_PERIOD_S = 6;
 /** spin, ± degrees, period s */
@@ -62,39 +61,37 @@ export interface Mood {
 }
 /** the drift runs this much slower than the sway */
 export const DRIFT_SLOW = 2.7;
-/** hero: floating blobs around hero.blobs (0.48) -> 0.36 .. 0.60, never the block */
+/** hero: floating blobs around its pose (u_form 0.48) -> 0.36 .. 0.60, never the block */
 export const MOOD_HERO: Mood = { sway: 0.12, periods: [8.3, 12.7] };
 /**
- * inspection: unstable metal blobs (0.55 ± 0.06 sway ± HOTCOLD_FORM -> 0.41 .. 0.69), jittering (the only periods
- * under MIN_PERIOD_S), drifting ± 0.03 viewport widths
+ * why: liquid metal that swings hot / cold (0.55 ± 0.06 sway ± HOTCOLD_FORM -> 0.41 .. 0.69), restless (the only
+ * periods under MIN_PERIOD_S), drifting ± 0.03 viewport widths in the left half
  */
-export const MOOD_INSPECTION: Mood = { sway: 0.06, periods: [2.3, 3.7], hotCold: true, drift: 0.03 };
-/** answer: calmer, cooling toward thicker blobs (0.54 -> 0.49 .. 0.59) */
-export const MOOD_ANSWER: Mood = { sway: 0.05, periods: [10.9, 15.1] };
-/** steps 01 / 02 and any other liquid state */
+export const MOOD_WHY: Mood = { sway: 0.06, periods: [2.3, 3.7], hotCold: true, drift: 0.03 };
+/** the walkthrough's measure and any other liquid state */
 export const MOOD_LIQUID: Mood = { sway: 0.05, periods: [9.7, 14.3] };
-const MOODS: Record<string, Mood> = { hero: MOOD_HERO, inspection: MOOD_INSPECTION, answer: MOOD_ANSWER };
+const MOODS: Record<string, Mood> = { hero: MOOD_HERO, why: MOOD_WHY };
 export const moodOf = (section: string): Mood => MOODS[section] ?? MOOD_LIQUID;
 
-/** hot / cold cycle (inspection): h = 0.5 + 0.3 sin(2 pi s / A) + 0.2 sin(2 pi s / B + phase), 0 cold .. 1 hot */
+/** hot / cold cycle (why): h = 0.5 + 0.3 sin(2 pi s / A) + 0.2 sin(2 pi s / B + phase), 0 cold .. 1 hot */
 export const HOTCOLD_S: readonly [number, number] = [5.3, 8.9];
 export const COLD = { u_glow: 0.25, u_glowCol: "#7A2408", u_lightInt: 0.8 };
 export const HOT = { u_glow: 1.3, u_glowCol: "#FFA030", u_lightInt: 1.6 };
 /** the hot / cold cycle also moves the metal's form: ± this (hot = lower = more molten) */
 export const HOTCOLD_FORM = 0.08;
 
-/** light azimuth sweep through the middle of every state transition, degrees */
+/** light azimuth sweep through the middle of every hand-over and beat switch, degrees */
 export const SWEEP_AZ = 60;
-/** read pose landed: light intensity glint, up / down, ms */
+/** a rest pose landed: light intensity glint, up / down, ms */
 export const LAND_GLINT = 0.4;
 export const LAND_UP_MS = 250;
 export const LAND_DOWN_MS = 500;
-/** the gate (steps 05) lands: a stronger, longer glint with its own light sweep */
+/** the gate's FAIL lamp lands: a stronger, longer glint with its own light sweep across the block */
 export const GATE_GLINT = 0.9;
 export const GATE_SWEEP_AZ = 90;
 export const GATE_DOWN_MS = 900;
 
-/** section to section: u_form dips from 1 to 1 - FORM_DIP at the midpoint */
+/** section to section: u_form dips from 1 to 1 - FORM_DIP at the hand-over's midpoint */
 export const FORM_DIP = 0.1;
 /** section to section: the Damascus twist rises by this at the midpoint (where u_dam > 0) */
 export const TWIST_RISE = 0.6;
@@ -129,8 +126,6 @@ export function breath(s: number, w: number): Breath {
   };
 }
 
-/** breathing weight `ms` after the last transition landed (0 while one runs) */
-export const breathWeight = (sinceLand: number): number => smooth(sinceLand / BREATH_FADE_MS);
 
 /** u_form sway of a liquid mood at `s` seconds, ± mood.sway */
 export const formSway = (m: Mood, s: number): number => m.sway * (0.6 * wave(s, m.periods[0]) + 0.4 * wave(s, m.periods[1], 1.1));
@@ -156,11 +151,11 @@ export function glintLevel(g: Glint, ms: number): number {
 }
 
 export interface LifeInput {
-  /** transition progress 0..1 (linear clock); 1 = landed */
+  /** hand-over or beat switch progress 0..1; 1 = at rest */
   t: number;
-  /** the running transition sweeps the light (every clocked state transition) */
+  /** the running hand-over or beat switch sweeps the light */
   sweep: boolean;
-  /** the running transition goes to another section (re-form) */
+  /** a hand-over between two sections (re-form) */
   reform: boolean;
   /** the target's form (the dip only applies where it is 1; below LIQUID_BELOW the mood sways it) */
   targetForm: number;
@@ -182,7 +177,7 @@ const lerp3 = (a: Vec3, b: Vec3, t: number): Vec3 => [lerp(a[0], b[0], t), lerp(
 const COLD_COL = hex(COLD.u_glowCol);
 const HOT_COL = hex(HOT.u_glowCol);
 
-/** The uniforms drawn: `u` (the state machine's value) + the life offsets. Returns a new object. */
+/** The uniforms drawn: `u` (the scrubbed, settled value) + the life offsets. Returns a new object. */
 export function applyLife(u: Uniforms, l: LifeInput): Uniforms {
   const out: Uniforms = { ...u };
   const n = (k: string) => out[k] as number;
