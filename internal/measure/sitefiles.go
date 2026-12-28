@@ -9,8 +9,8 @@ import (
 	"context"
 	"sort"
 
-	"github.com/matheusAle/coderefinery/internal/discover"
-	"github.com/matheusAle/coderefinery/internal/store"
+	"github.com/coderefinery-dev/coderefinery/internal/discover"
+	"github.com/coderefinery-dev/coderefinery/internal/store"
 )
 
 // siteFiles is the call's site files with covRun its coverage run (0:

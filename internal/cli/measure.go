@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/matheusAle/coderefinery/internal/gate"
-	"github.com/matheusAle/coderefinery/internal/measure"
+	"github.com/coderefinery-dev/coderefinery/internal/gate"
+	"github.com/coderefinery-dev/coderefinery/internal/measure"
 )
 
 func init() {

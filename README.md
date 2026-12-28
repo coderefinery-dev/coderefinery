@@ -28,9 +28,9 @@ This repo has two parts:
 ## Install the skill
 
 ```bash
-npx skills add matheusAle/coderefinery                    # pick agents interactively
-npx skills add matheusAle/coderefinery -a claude-code -y  # this project, Claude Code
-npx skills add matheusAle/coderefinery -g -a claude-code  # every project
+npx skills add coderefinery-dev/coderefinery                    # pick agents interactively
+npx skills add coderefinery-dev/coderefinery -a claude-code -y  # this project, Claude Code
+npx skills add coderefinery-dev/coderefinery -g -a claude-code  # every project
 ```
 
 This uses the [`skills`](https://github.com/vercel-labs/skills) CLI
@@ -49,7 +49,7 @@ it as `${CLAUDE_SKILL_DIR}/scripts/coderefinery`. The launcher uses the first of
 4. the release archive for this OS and arch from `https://coderefinery.dev/dl`
    (else from the GitHub release), checked against the release's `SHA256SUMS`
    and cached (needs curl or wget, and sha256sum or shasum)
-5. `go install github.com/matheusAle/coderefinery/cmd/coderefinery@<version>` into
+5. `go install github.com/coderefinery-dev/coderefinery/cmd/coderefinery@<version>` into
    that cache directory
 
 The version is pinned once, in `CODEREFINERY_VERSION` at the top of the launcher.
@@ -93,10 +93,10 @@ Other ways:
 
 - **Release binary by hand**: download `coderefinery_<version>_<os>_<arch>.tar.gz` from
   `https://coderefinery.dev/dl/<version>/` or
-  [Releases](https://github.com/matheusAle/coderefinery/releases), check it against
+  [Releases](https://github.com/coderefinery-dev/coderefinery/releases), check it against
   `SHA256SUMS`, and put `coderefinery` on your `PATH`.
 - **go install** (Go 1.26+):
-  `go install github.com/matheusAle/coderefinery/cmd/coderefinery@latest`
+  `go install github.com/coderefinery-dev/coderefinery/cmd/coderefinery@latest`
 - **From source**: `make build`, which writes `bin/coderefinery`.
   The Makefile sources `harness/env.sh` (see [Development](#development)).
 
@@ -840,7 +840,7 @@ tree-sitter grammars ([docs/PARSERS.md](docs/PARSERS.md)):
 ```
 skills/coderefinery/ the skill: SKILL.md, LICENSE (upstream MIT), references/ (per-language,
                     testing, react, install details), scripts/coderefinery (launcher)
-go.mod, Makefile    Go module github.com/matheusAle/coderefinery
+go.mod, Makefile    Go module github.com/coderefinery-dev/coderefinery
 cmd/coderefinery    the binary: dispatch, the hidden __go-exec route, end-to-end tests
 internal/cli        the command surface: global flags, flag parser, exit codes, commands
 internal/runner     runner recognition, the env contract, the command hash
@@ -865,13 +865,13 @@ docs/               design-cli (the CLI and the store), design-monorepo (project
                     gates), ARCHITECTURE, DEVIATIONS (oracle deviations), PARSERS, PARSER-BUGS,
                     design-tests, design-footprints, design-react, benchmarks,
                     product-direction; spec-* (upstream reference)
-site/               coderefinery.dev (Vite, Cloudflare Pages): public/install.sh, functions/dl (R2 downloads)
-tests/              launcher_test.sh (the skill's launcher), install_test.sh (site/public/install.sh),
+web/                coderefinery.dev (Vite, Cloudflare Pages): public/install.sh, functions/dl (R2 downloads)
+tests/              launcher_test.sh (the skill's launcher), install_test.sh (web/public/install.sh),
                     dl_test.mjs (functions/dl never serves stores/)
 tools/release/      signs SHA256SUMS, writes latest.json, generates the signing key
 .github/workflows/  ci.yml (tests, signing key, Python footprints matrix, value oracle, ratchet:
                     coderefinery's gates on itself with store bundles in R2, via .github/stores.sh),
-                    release.yml (tag vX.Y.Z → R2 + GitHub release), site.yml (site/ → Cloudflare Pages)
+                    release.yml (tag vX.Y.Z → R2 + GitHub release), site.yml (web/ → Cloudflare Pages)
 .coderefinery/      config.json: the paths the ratchet job judges (the root Go module)
 upstream/           gitignored: upstream checkouts made by harness/fetch-upstream.sh
 ```
@@ -886,7 +886,7 @@ when Go doesn't come from asdf, before running anything.
 ```bash
 make ci                    # gofmt, go vet, go mod verify, go test ./..., build
 tests/launcher_test.sh     # the skill launcher's resolution order, download and checksum paths
-tests/install_test.sh      # site/public/install.sh against a file:// release
+tests/install_test.sh      # web/public/install.sh against a file:// release
 
 fixtures/setup.sh          # once: fixture venv (pytest, coverage), node_modules
 fixtures/setup-tests.sh    # once: the test fixtures' dependencies (end-to-end tests skip without them)

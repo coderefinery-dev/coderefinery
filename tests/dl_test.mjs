@@ -1,10 +1,10 @@
-// The /dl Pages Function (site/functions/dl/[[path]].ts) against a mocked R2
+// The /dl Pages Function (web/functions/dl/[[path]].ts) against a mocked R2
 // binding: CI's private store bundles under stores/ are a 404 that never
 // reaches the bucket; release files are still served (the control).
 // Run: node --test tests/dl_test.mjs (Node >= 22.18 strips the types).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { onRequest } from "../site/functions/dl/[[path]].ts";
+import { onRequest } from "../web/functions/dl/[[path]].ts";
 
 // A bucket holding a release and CI bundles; it records every read.
 function bucket() {

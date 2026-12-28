@@ -9,8 +9,8 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/matheusAle/coderefinery/internal/impact"
-	"github.com/matheusAle/coderefinery/internal/report"
+	"github.com/coderefinery-dev/coderefinery/internal/impact"
+	"github.com/coderefinery-dev/coderefinery/internal/report"
 )
 
 // summary is the stderr line after a module or a call.
