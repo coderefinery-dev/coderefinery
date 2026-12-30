@@ -149,9 +149,10 @@ stderr.
 | 2 | cannot measure: a test or build failed, the runner wrote no results, or a tool is missing (one line names what to install) |
 | 3 | gate failed: an unaccepted finding at or over its threshold; with `--gate`, a metric gate or the finding ratchet |
 | 4 | not judged: a section named in `--only`, or a layer `gates.require` lists, is missing |
+| 5 | `measure --affected --verify`: a selection miss, the selection stored something the whole suite does not |
 
-2 wins over 3, 3 over 4. `--report-only` (assay, refine) exits 0 even with
-findings.
+5 wins over 2, 3 and 4; 2 over 3, 3 over 4. `--report-only` (assay, refine)
+exits 0 even with findings.
 
 Everything coderefinery writes lives in `.coderefinery/` at the root: the
 store `coderefinery.db` (SQLite, a rebuildable cache, never committed; `--store
@@ -623,6 +624,29 @@ coderefinery measure --project packages/core --suite unit --base origin/main --a
   root `measure.inputs` or `impact.full-run-on` file changed (lockfiles,
   build and test config), a runner config changed, or the command changed.
   Files matching `impact.ignore` (`**/*.md`, `docs/**`) never count.
+- **`--affected --verify`** checks the selection: it runs it and carries as
+  above, then runs the whole suite (with `--mutants`, every site of the same
+  scope), compares them (test status, footprints, coverage, mutant outcomes
+  and killers) and stores the whole suite's runs, never the selection's. Each
+  difference is a selection miss, printed with the selection's reason
+  (`carried: its baseline footprint executes none of the changed files …`)
+  and exits 5: a tool bug, or an input the footprints cannot see, such as a
+  data file a test reads. The hints name the changed files no footprint
+  executes and the fix: `measure.inputs` for a file outside the suite's
+  scope, `impact.full-run-on` for one in it. A test that differs and differs
+  again when re-run alone is flaky (listed apart, stored flaky, not a miss).
+  It costs the selection plus a full run: run it nightly or weekly, not on
+  every pull request.
+
+  ```
+  Verify svc unit: --affected against the whole suite (the snapshot stores the whole suite's runs)
+    tests: selected 0, carried 4; the full run agrees on 3 of 4 (selection 0.0s, full run 0.6s)
+    1 selection miss:
+      test example.com/mono/svc::TestTheRatesFileHoldsTheVATRate: fail in the full run, pass in the selection (re-run alone: fail)
+        why: carried: no change concerns the suite; changed outside its scope: data/rates.txt
+    hint: data/rates.txt changed outside the suite's scope: if a test reads it, list it in measure.inputs (every suite then runs whole when it changes)
+    hint: the whole suite's inputs hash as the baseline's: no input the hash folds changed, so a plain measure reuses the baseline's runs on this tree (and this run replaced them in the baseline snapshot); measure.inputs folds a file into the hash
+  ```
 - **Metric gates** (`gates.coverage`, `gates.mutation`, `gates.crap`,
   `gates.duplication`: `no-drop` with `tolerance`, `min` / `max`,
   `changed-lines`) are off until configured. A call judges the suite's own
@@ -823,7 +847,9 @@ and publishes the store as a bundle to a private R2 prefix
 restores the bundle of its merge base (else main's latest, when it is an
 ancestor), gunzips it into the store, and runs `measure --base origin/<base>
 --affected --gate` with `--mutants` when a baseline was restored; the exit
-code is the job's.
+code is the job's. Once a week the `verify-affected` job measures main's
+HEAD with `--affected --verify` against the bundle of the main commit before
+it: the selection pull requests rely on, checked against a whole run.
 
 ## Stats
 

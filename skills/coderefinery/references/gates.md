@@ -1,8 +1,8 @@
 # Gates: judging a change against its base
 
 Open this before acting on a gates block (`measure --gate`, `store merge
---gate`), when one exits 3 or 4, when an item is deferred, when you set
-`gates.*`, and when you set up CI.
+--gate`), when one exits 3 or 4, when `--affected --verify` exits 5, when an
+item is deferred, when you set `gates.*`, and when you set up CI.
 
 A gate asks one question: does this change make the code worse than its base
 branch? Old debt never blocks, a new problem fails, and every fix becomes the
@@ -45,6 +45,31 @@ coderefinery store merge [STORE ...] --into STORE --base REF --gate [KEY=VALUE]
   changed. stderr says what ran: `apps/web dom: affected: ran 3 of 4 tests (1
   carried from the baseline 6bfa39f41a)`. With `--mutants`, only the functions
   the change edits that this suite runs are mutated; other outcomes are carried.
+- `--verify` (needs `--affected`) checks the selection: after it, the whole
+  suite runs (with `--mutants`, every site of the same scope), the two are
+  compared (test status, footprints, coverage, mutant outcomes and killers)
+  and the whole suite's runs are stored. It costs the selection plus a full
+  run: nightly or weekly CI, or once when you doubt a selection, not every
+  pull request. Its block lists each selection miss with the selection's
+  reason, and exits 5:
+
+  ```
+  Verify svc unit: --affected against the whole suite (the snapshot stores the whole suite's runs)
+    tests: selected 0, carried 4; the full run agrees on 3 of 4 (selection 0.0s, full run 0.6s)
+    1 selection miss:
+      test example.com/mono/svc::TestTheRatesFileHoldsTheVATRate: fail in the full run, pass in the selection (re-run alone: fail)
+        why: carried: no change concerns the suite; changed outside its scope: data/rates.txt
+    hint: data/rates.txt changed outside the suite's scope: if a test reads it, list it in measure.inputs (every suite then runs whole when it changes)
+    hint: the whole suite's inputs hash as the baseline's: no input the hash folds changed, so a plain measure reuses the baseline's runs on this tree (and this run replaced them in the baseline snapshot); measure.inputs folds a file into the hash
+  ```
+
+  A miss is an input the footprints cannot see (a data file a test reads) or
+  a tool bug. Do what the hint says: a file outside the suite's scope goes in
+  `measure.inputs`, one in it in `impact.full-run-on`, one `impact.ignore`
+  matches comes out of the ignore list first. With no such file (the hint
+  says "selection bug"), report it with the `--json` block; never work around
+  it by dropping `--affected` silently. A test listed as flaky (it differed
+  again when re-run alone) is stored flaky and fails nothing: fix the test.
 - `--gate` (needs `--base`) judges this (project, suite) and sets the exit
   code. `--base` without `--gate` only carries; nothing is judged.
 - Build the baseline by running the same calls on the base commit into the
@@ -303,6 +328,7 @@ and committed (SKILL.md, History).
 | 2 | a test or the build failed, or a merged suite failed: fix it first (2 wins over 3) |
 | 3 | a metric gate failed, or a new finding (or a worsened / newly judged one set to `fail`) |
 | 4 | a layer `gates.require` lists was not measured (3 wins over 4) |
+| 5 | `--affected --verify`: a selection miss (5 wins over 2, 3 and 4): the hints say what to add to the config, or that it is a selection bug |
 
 Never read 4 as a pass: add the layer to the calls (`--mutants`,
 `--per-test`) and run them again.
@@ -324,6 +350,10 @@ CI keeps one file, the store, in its own cache; the exit code is the gate.
 - `--set mutants.confirm-survivors=false` keeps a narrowed run's survivor
   without re-running the whole suite: faster, but a kill only a test outside
   the footprint makes is missed. A scheduled run with it on catches those.
+- A scheduled job (nightly or weekly, its own job) runs the base branch's
+  calls with `--base <an older base commit> --affected --verify` against that
+  commit's store: exit 5 means pull requests are gated on a selection that
+  misses something. Keep it out of pull requests: it costs a full run more.
 - CI never records history and never pushes.
 - The store holds the project's measurements: keep the cache private.
 
@@ -400,4 +430,5 @@ keeps a file by key works in place of `actions/cache`; a bundle (`export
 --bundle`, a gzipped single-snapshot store) gunzipped is a store for
 `--store`. coderefinery's own `ratchet` job (`.github/workflows/ci.yml`) keeps
 main's bundles in a private R2 prefix and gates each pull request with
-`measure --base origin/<base> --affected --gate`.
+`measure --base origin/<base> --affected --gate`; its weekly `verify-affected`
+job checks that selection with `--affected --verify`.
