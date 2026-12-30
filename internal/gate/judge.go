@@ -141,7 +141,7 @@ type Verdict struct {
 // Exit is a call's exit with its verdict (design-cli §2.7): 2 (cannot
 // measure) wins over 3 (a gate failed), 3 over 4 (not judged).
 func Exit(measured int, v *Verdict) int {
-	if v == nil || measured == report.ExitCannot || measured == report.ExitError {
+	if v == nil || measured == report.ExitCannot || measured == report.ExitError || measured == report.ExitVerify {
 		return measured
 	}
 	return v.Exit

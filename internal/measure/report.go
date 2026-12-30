@@ -124,6 +124,9 @@ func (r *Report) WriteText(w io.Writer) {
 		fmt.Fprintf(w, "\nCarried into the snapshot: %s\n", strings.Join(r.Carried, ", "))
 	}
 	r.writeNotes(w)
+	if label, v := r.verifyOf(); v != nil {
+		writeVerify(w, label, v)
+	}
 }
 
 func (r *Report) writePlan(w io.Writer) {
@@ -251,8 +254,9 @@ func dash(s string) string {
 }
 
 // Doc is the machine document of design-cli §2.7: the shared envelope,
-// sections {modules, and carried for a call's head snapshot}; measure
-// judges nothing, so findings and not_judged are empty.
+// sections {modules, and carried for a call's head snapshot, and verify
+// with --verify}; measure judges nothing, so findings and not_judged are
+// empty.
 func (r *Report) Doc() *report.Doc {
 	command := "measure"
 	if r.Plan {
@@ -267,6 +271,9 @@ func (r *Report) Doc() *report.Doc {
 	doc.Sections["modules"] = modules
 	if r.Carried != nil {
 		doc.Sections["carried"] = r.Carried
+	}
+	if _, v := r.verifyOf(); v != nil {
+		doc.Sections["verify"] = v
 	}
 	return doc
 }

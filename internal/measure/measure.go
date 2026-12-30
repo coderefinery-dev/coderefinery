@@ -249,6 +249,9 @@ type ModuleReport struct {
 	Note      string        `json:"note,omitempty"`
 	Mutants   *SitesPlan    `json:"mutants,omitempty"` // --mutants --plan: the sites
 	Impact    *ImpactReport `json:"impact,omitempty"`  // --base: the selection
+	// Verify is --verify's comparison of the selection with the whole
+	// suite (the document's verify section, not the module's).
+	Verify *VerifyReport `json:"-"`
 	// Lost are the layers the base snapshot held for the module that the
 	// impact-mode head lacks (guardLayers): exit 2.
 	Lost []store.Layer `json:"lost,omitempty"`
@@ -438,7 +441,8 @@ func measureModule(ctx context.Context, s *store.Store, tree *Tree, opts Options
 		mr.Commands = append(mr.Commands, st.Display())
 	}
 	var reuse []store.Run
-	if !opts.Fresh {
+	verifying := opts.Call != nil && opts.Call.Verify
+	if !opts.Fresh && !verifying { // --verify measures the selection and the whole suite, never a stored run
 		var err error
 		if reuse, err = reusable(ctx, s, j); err != nil {
 			return mr, err
@@ -458,6 +462,10 @@ func measureModule(ctx context.Context, s *store.Store, tree *Tree, opts Options
 	if im != nil && opts.Fresh && p.Hint == "" {
 		mr.Note = joinNotes(mr.Note, wholeNote("--fresh measures it whole"))
 	}
+	wholeWhy := "" // under --verify: why no selection ran
+	if verifying && im == nil {
+		wholeWhy = "the store holds no baseline snapshot"
+	}
 	if im != nil && reuse == nil && p.Hint == "" && !opts.Fresh {
 		var ok bool
 		var err error
@@ -468,9 +476,11 @@ func measureModule(ctx context.Context, s *store.Store, tree *Tree, opts Options
 			mr.Impact = im.report(sel)
 		} else {
 			mr.Note = joinNotes(mr.Note, wholeNote(""))
+			wholeWhy = "the baseline has no run of this suite"
 		}
 		if sel != nil && sel.Whole != "" {
 			mr.Note = joinNotes(mr.Note, wholeNote(sel.Whole))
+			wholeWhy = sel.Whole
 			sel = nil
 		}
 	}
@@ -501,6 +511,12 @@ func measureModule(ctx context.Context, s *store.Store, tree *Tree, opts Options
 			mr.Commands = append(mr.Commands, st.Display())
 		}
 	}
+	if verifying {
+		mr.Verify = newVerify(wholeWhy, p.Hint)
+		if mr.Action == ActionImpact || mr.Action == ActionCarried {
+			mr.Action = ActionVerified
+		}
+	}
 	if opts.PlanOnly {
 		if opts.Mutants != "" {
 			sites, err := planSites(ctx, s, opts, j)
@@ -524,6 +540,8 @@ func measureModule(ctx context.Context, s *store.Store, tree *Tree, opts Options
 		err = run(ctx, s, tree, opts, j, &mr, stderr)
 	case ActionImpact, ActionCarried:
 		err = runImpact(ctx, s, tree, opts, j, &mr, stderr, sel, in)
+	case ActionVerified:
+		err = runVerify(ctx, s, tree, opts, j, &mr, stderr, sel, in)
 	}
 	if err != nil {
 		return mr, err
@@ -595,6 +613,8 @@ func progressWord(action, hash string) string {
 		return "running the selected tests"
 	case ActionCarried:
 		return "carrying the base (nothing to run)"
+	case ActionVerified:
+		return "running the selection, then the whole suite (--verify)"
 	}
 	return "running"
 }
@@ -893,7 +913,12 @@ func mutants(ctx context.Context, s *store.Store, tree *Tree, opts Options, rep 
 				req.Files = append(req.Files, SourceFile{Path: p, Blob: fi.blob})
 			}
 		}
-		res, err := opts.Mutator(ctx, s, req)
+		var res MutantsResult
+		if mr.Verify != nil && opts.Mutants == MutantsChanged { // --verify: the selection's run, then every site's
+			res, err = verifyMutants(ctx, s, opts, req, mr, stderr)
+		} else {
+			res, err = opts.Mutator(ctx, s, req)
+		}
 		if err != nil {
 			return fmt.Errorf("%s: mutants: %w", j.label(), err)
 		}
@@ -911,11 +936,15 @@ func mutants(ctx context.Context, s *store.Store, tree *Tree, opts Options, rep 
 	return nil
 }
 
-// exitOf is 2 when a module could not be measured or its tests failed (a
-// Missing layer is not a failure).
+// exitOf is 5 when --verify found a selection miss, else 2 when a module
+// could not be measured or its tests failed (a Missing layer is not a
+// failure).
 func exitOf(rep *Report, opts Options) int {
 	if opts.PlanOnly {
 		return 0
+	}
+	if _, v := rep.verifyOf(); v.Disagrees() {
+		return report.ExitVerify
 	}
 	for _, m := range rep.Modules {
 		if m.Action == ActionCannot || len(m.Lost) > 0 {

@@ -32,6 +32,7 @@ const (
 	ActionCarried     = "carried" // nothing to run: every test carried from the base
 	ActionWouldImpact = "would run selected"
 	ActionWouldCarry  = "would carry"
+	ActionVerified    = "verified" // --verify: ran the selection and the whole suite, stored the whole suite's runs
 )
 
 // ImpactReport is a module's selection (report and --plan).

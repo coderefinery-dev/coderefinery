@@ -20,7 +20,8 @@ import (
 )
 
 // Call is one call: `measure [--project DIR] --suite NAME [--kind K]
-// [--base REF] [--affected] [--gate [KEY=VALUE]] [--record] -- <command>`.
+// [--base REF] [--affected [--verify]] [--gate [KEY=VALUE]] [--record] --
+// <command>`.
 type Call struct {
 	Project  string   // the project dir, relative to the root ("." the root): its name and the command's working directory
 	Suite    string   // the suite's name ([a-z0-9][a-z0-9_.-]*)
@@ -28,6 +29,7 @@ type Call struct {
 	Command  []string // the test command after --; never stored (the run key holds its sha256)
 	Base     string   // --base REF: the baseline, the store's snapshot of merge-base(HEAD, REF)
 	Affected bool     // --affected: only the tests the change can affect (needs Base)
+	Verify   bool     // --verify: --affected, then the whole suite, compared; the whole suite is stored (verify.go)
 	Gate     *Gate    // --gate: judge this (project, suite) against the gates; nil = off
 	Record   bool     // --record: append this call's history line
 }
@@ -61,6 +63,12 @@ func (c *Call) validate(root string, o Options) error {
 		return &UsageError{fmt.Sprintf("--kind needs unit, integration or e2e, got %q", c.Kind)}
 	case c.Affected && c.Base == "":
 		return &UsageError{"--affected needs --base REF"}
+	case c.Verify && !c.Affected:
+		return &UsageError{"--verify needs --affected (and --base REF): it checks the selection against a run of the whole suite"}
+	case c.Verify && o.PlanOnly:
+		return &UsageError{"--verify runs the selection and the whole suite; --plan runs nothing: drop one"}
+	case c.Verify && o.Fresh:
+		return &UsageError{"--verify with --fresh: --fresh runs the suite whole, so there is no selection to verify: drop one"}
 	case c.Gate != nil && c.Base == "":
 		return &UsageError{"--gate needs --base REF: the gates judge the call against the baseline"}
 	case c.Kind == store.KindE2E && o.Mutants != "":
