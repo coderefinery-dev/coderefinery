@@ -72,6 +72,27 @@ func NodeTestFiles(runner, moduleRel string, ids []string) []string {
 	return sortedSet(files)
 }
 
+// NodeTestNames is Vitest's and Jest's name filter (-t: a regexp over a
+// test's full name, its describe titles and its own joined by spaces) for
+// ids that all name a test: a selection runs those tests, not their
+// files' others (which the runner reports as skipped). nil when an id
+// names a whole file (an id without "::"), for any other runner, or for
+// no ids.
+func NodeTestNames(runner string, ids []string) []string {
+	if runner != "vitest" && runner != "jest" || len(ids) == 0 {
+		return nil
+	}
+	names := map[string]bool{}
+	for _, id := range ids {
+		parts := idParts(id)
+		if len(parts) < 2 {
+			return nil
+		}
+		names[regexp.QuoteMeta(strings.Join(parts[1:], " "))] = true
+	}
+	return []string{"-t", "(^| )(" + strings.Join(sortedSet(names), "|") + ")$"}
+}
+
 // JavaTestArgs is Surefire's `-Dtest=FooTest,BarTest` (class level: the
 // simple name of the test file or of the class locator), with
 // failIfNoSpecifiedTests off so a reactor module without them still passes.

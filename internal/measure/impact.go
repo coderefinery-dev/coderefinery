@@ -36,23 +36,40 @@ const (
 
 // ImpactReport is a module's selection (report and --plan).
 type ImpactReport struct {
-	Base     string        `json:"base"`               // the base commit
-	From     string        `json:"from"`               // store or bundle
-	Whole    string        `json:"whole,omitempty"`    // why the whole module runs
-	Selected []impact.Pick `json:"selected"`           // base tests that run, with why
-	Files    []string      `json:"files"`              // new or changed test files that run whole
-	Dropped  []string      `json:"dropped,omitempty"`  // base tests whose file is gone
-	Changed  []string      `json:"changed"`            // the module's changed files
-	Total    int           `json:"total"`              // the base's tests
-	Ran      int           `json:"ran"`                // tests the run reported (0 with --plan)
-	Carried  int           `json:"carried"`            // tests carried from the base
-	Fallback string        `json:"fallback,omitempty"` // why the selected run was replaced by a whole run
+	Base     string            `json:"base"`            // the base commit
+	From     string            `json:"from"`            // store or bundle
+	Whole    string            `json:"whole,omitempty"` // why the whole module runs
+	Selected []impact.Pick     `json:"selected"`        // base tests that run, with why
+	Files    []string          `json:"files"`           // new or changed test files that run whole
+	Whys     map[string]string `json:"whys,omitempty"`  // why a changed test file runs whole (not per test)
+	// LineDigests are the changed files compared by lines, not tokens (no
+	// parser for the language, or a parse error).
+	LineDigests []string `json:"line_digests,omitempty"`
+	Dropped     []string `json:"dropped,omitempty"`  // base tests whose file is gone
+	Changed     []string `json:"changed"`            // the module's changed files
+	Total       int      `json:"total"`              // the base's tests
+	Ran         int      `json:"ran"`                // tests the run reported (0 with --plan)
+	Carried     int      `json:"carried"`            // tests carried from the base
+	Fallback    string   `json:"fallback,omitempty"` // why the selected run was replaced by a whole run
 }
 
 // impactMode is one call's baseline and change set (openAffected).
 type impactMode struct {
 	base    *impact.Base
 	changes *change.Changes
+	tokens  *impact.Tokens // the change set's token analysis (tokenAnalysis)
+	// selected is each job's selection (nil: its suite ran whole): which
+	// tests' own code changed (mutants).
+	selected map[*job]*impact.Selection
+}
+
+// tokenAnalysis is the change set read through token digests, made once
+// per call: selection, carry and mutants judge "changed" by it.
+func (im *impactMode) tokenAnalysis(root string) *impact.Tokens {
+	if im.tokens == nil {
+		im.tokens = impact.NewTokens(root, im.base.Commit, im.changes)
+	}
+	return im.tokens
 }
 
 // runsOf is the baseline's runs of the call's (project, suite) (ok false:
@@ -68,7 +85,8 @@ func (im *impactMode) selection(ctx context.Context, opts Options, j *job) (*imp
 	m := j.env.Module
 	runs, ok := im.runsOf(j)
 	in := impact.Input{Root: opts.Root, Base: im.base, Runs: runs, Changes: im.changes, Module: m.Rel, Lang: m.Lang,
-		Ignore: opts.Config.Impact.Ignore, FullRunOn: opts.Config.Impact.FullRunOn}
+		Ignore: opts.Config.Impact.Ignore, FullRunOn: opts.Config.Impact.FullRunOn, LineSensitive: opts.Config.Impact.LineSensitive,
+		Tokens: im.tokenAnalysis(opts.Root)}
 	if !ok {
 		return nil, in, false, nil
 	}
@@ -87,12 +105,27 @@ func (im *impactMode) selection(ctx context.Context, opts Options, j *job) (*imp
 	if sel.Whole == "" && sel.Runs() && j.plan.Select == nil {
 		sel.Whole = "the " + j.plan.Tool + " plan cannot run a selection of tests"
 	}
+	if sel.Whole == "" {
+		if im.selected == nil {
+			im.selected = map[*job]*impact.Selection{}
+		}
+		im.selected[j] = sel
+	}
 	return sel, in, true, nil
 }
 
 func (im *impactMode) report(sel *impact.Selection) *ImpactReport {
-	return &ImpactReport{Base: im.base.Commit, From: im.base.From, Whole: sel.Whole, Selected: sel.Picks, Files: sel.Files,
+	return &ImpactReport{Base: im.base.Commit, From: im.base.From, Whole: sel.Whole, Selected: sel.Picks, Files: sel.Files, Whys: sel.Whys, LineDigests: sel.LineDigests,
 		Dropped: sel.Dropped, Changed: sel.Changed, Total: sel.Total}
+}
+
+// lineDigestNote is the note of a selection that compared changed files
+// by their lines ("" when every changed file had a token stream).
+func lineDigestNote(sel *impact.Selection) string {
+	if len(sel.LineDigests) == 0 {
+		return ""
+	}
+	return "affected: " + strings.Join(sel.LineDigests, ", ") + " compared by lines, not tokens (no parser for the language, or a parse error): a comment or layout edit there counts as a change"
 }
 
 // runImpact runs the selection (none when every test carries), carries the
@@ -259,17 +292,20 @@ func (im *impactMode) guardLayers(opts Options, rep *Report, jobs []*job) {
 }
 
 // mutants fills a mutants request's impact fields: changed functions by
-// the change set, the base's mutants run, and the changed tests: those the
-// base did not have, or living in a new or changed test file (a Rust unit
-// test: in a source file whose change touches its inline test code), or
-// whose status differs from the base's (a test a change elsewhere broke
-// kills nothing on the head: confirm-kills never credits it).
+// the change set read through token digests (impact.Tokens: a comment or
+// layout edit changes none, and a base site keeps its identity when its
+// lines only moved), the base's mutants run, and the changed tests: those
+// the base did not have, or whose own code changed (the selection's
+// per-test verdict, impact.Selection.TestChanged; without a selection:
+// living in a new or changed test file, a Rust unit test in a source file
+// whose change touches its inline test code), or whose status differs
+// from the base's (a test a change elsewhere broke kills nothing on the
+// head: confirm-kills never credits it).
 func (im *impactMode) mutants(ctx context.Context, s *store.Store, j *job, mr *ModuleReport, req *MutantsRequest) error {
 	ch := im.changes
-	req.Changed = func(p string, lo, hi int) bool {
-		f := ch.Files[p]
-		return f != nil && f.Touches(lo, hi)
-	}
+	tokens := im.tokenAnalysis(j.env.Root)
+	req.Changed = tokens.Touches // comments and layout change no function
+	req.BaseLine = tokens.MapLine
 	req.Renames = ch.Renames
 	req.ChangedTests = map[string]bool{}
 	runs, ok := im.runsOf(j)
@@ -309,10 +345,15 @@ func (im *impactMode) mutants(ctx context.Context, s *store.Store, j *job, mr *M
 			}
 		}
 	}
+	sel := im.selected[j]
 	for _, t := range head {
 		status, had := inBase[t.Key]
-		changed := !had || status != t.Status || t.File != "" && ch.Files[t.File] != nil
-		if t.File == "" && j.env.Module.Lang == "rust" {
+		inChanged := t.File != "" && ch.Files[t.File] != nil
+		if sel != nil {
+			inChanged = sel.TestChanged(t.Key) // per test: its own code changed
+		}
+		changed := !had || status != t.Status || inChanged
+		if t.File == "" && j.env.Module.Lang == "rust" && sel == nil {
 			for p, touched := range testCode {
 				changed = changed || touched && impact.RustUnitTestIn(t.Key, strings.TrimPrefix(p, modulePrefix(j.env.Module.Rel)))
 			}

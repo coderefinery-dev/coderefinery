@@ -186,9 +186,13 @@ type Measure struct {
 }
 
 // Impact is the --affected selection rules (design-monorepo §10).
+// LineSensitive are the test files whose tests assert lines (snapshots,
+// tracebacks, line numbers): they are judged by line digests, so a
+// comment or layout edit still runs them (design-cli §4.4).
 type Impact struct {
-	Ignore    []string `json:"ignore"`
-	FullRunOn []string `json:"full-run-on"`
+	Ignore        []string `json:"ignore"`
+	FullRunOn     []string `json:"full-run-on"`
+	LineSensitive []string `json:"line-sensitive"`
 }
 
 // Paths narrow the measured and assayed files.
@@ -232,7 +236,8 @@ func Default() Config {
 		Impact: Impact{Ignore: []string{"**/*.md", "docs/**"},
 			FullRunOn: []string{"go.mod", "go.sum", "go.work", "package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock",
 				"pyproject.toml", "setup.cfg", "pytest.ini", "conftest.py", "tox.ini", "pom.xml", "build.gradle", "build.gradle.kts",
-				"Cargo.toml", "Cargo.lock", "deps.edn", "vitest.config.*", "jest.config.*", "tsconfig.json", "fixtures/**", "testdata/**"}},
+				"Cargo.toml", "Cargo.lock", "deps.edn", "vitest.config.*", "jest.config.*", "tsconfig.json", "fixtures/**", "testdata/**"},
+			LineSensitive: []string{}},
 		Paths: Paths{Include: []string{}, Exclude: []string{}},
 		Gates: defaultGates(),
 		Store: Store{Keep: 20, MaxMB: 1024, Path: DefaultStorePath},
