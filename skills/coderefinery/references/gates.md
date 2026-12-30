@@ -49,7 +49,7 @@ coderefinery store merge [STORE ...] --into STORE --base REF --gate [KEY=VALUE]
   command, a runner without a per-test collector), when a root
   `measure.inputs` or `impact.full-run-on` file changed (lockfiles, build
   files, test config), when a tool config file changed, or when the command
-  changed. stderr says what ran: `apps/web dom: affected: ran 3 of 4 tests (1
+  changed. stderr says what ran: `apps/web dom: affected: ran 1 of 4 tests (3
   carried from the baseline 6bfa39f41a)`. With `--mutants`, only the functions
   the change edits that this suite runs are mutated; other outcomes are carried.
 - `--gate` (needs `--base`) judges this (project, suite) and sets the exit
