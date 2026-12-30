@@ -88,6 +88,24 @@ stores/_dryrun/…         the same layout, written by manual runs off main and 
   stores nothing and publishes nothing more; the first bundle stays. A full
   `--fresh --mutants=all` does not fit: 14,340 sites at ~35 s each is ~35 h on the
   runner's 4 workers.
+- **Weekly verify** (the `verify-affected` job, same cron, this repository
+  only; or a manual run with the boolean `verify`): the soundness check of the
+  selection pull requests are gated with. It reads `stores/main/index` and takes
+  the newest kept main bundle that is an ancestor of HEAD and not HEAD (the
+  last merge: a pull request's size of change), gunzips it into a scratch store
+  and runs `measure --per-test --base <that commit> --affected --verify
+  --project . --suite test -- go test -timeout 60m ./...`: the `--affected`
+  selection and carry, then the whole suite, compared (design-cli §2.2). The
+  verify block is the job summary. Exit 5 is a selection miss (a tool bug, or an
+  input the footprints cannot see: the hints name `impact.full-run-on` or
+  `measure.inputs`) and fails the job; a flaky test is listed and fails nothing;
+  2 means a test or the build failed on main. A job of its own, on its own
+  runner, timeout 180 min (the selection plus a whole `--per-test` run, the push
+  path's, and a re-run of the tests that differ): the ratchet job's 350 min
+  belong to its mutants step, which it leaves untouched. No `--mutants`: verifying
+  them adds a `--mutants=all` run of the same scope (14,340 sites). Read-only:
+  it gets two keys with `.github/stores.sh get` and writes nothing to R2. With
+  no secrets or no usable bundle it warns and verifies nothing.
 - **Pull request**: the bundle of the merge base, else that of `main/latest`
   when it is an ancestor of HEAD, else none. A bundle is one snapshot's store, so
   the job gunzips it into a store file (`--store`) and runs
@@ -185,7 +203,7 @@ HTTPS). Say so in the release notes.
 
 | workflow | when | what |
 |---|---|---|
-| `ci.yml` | push to main, pull requests, manual | `make ci`, launcher and installer tests (Linux, macOS); signing-key check; value oracle `harness/run.sh oracle` against `harness/values` (macOS); `ratchet`: coderefinery on itself, main publishes bundles to `stores/` and pull requests run `measure --base --affected --gate` against one (above) |
+| `ci.yml` | push to main, pull requests, weekly, manual | `make ci`, launcher and installer tests (Linux, macOS); signing-key check; value oracle `harness/run.sh oracle` against `harness/values` (macOS); `ratchet`: coderefinery on itself, main publishes bundles to `stores/` and pull requests run `measure --base --affected --gate` against one, weekly mutants (above); `verify-affected` (weekly): `measure --affected --verify` against the main bundle before HEAD (above) |
 | `release.yml` | tag `v*` | see below |
 | `site.yml` | push to main touching `web/` or `tests/dl_test.mjs`, called by `release.yml`, manual; pull requests and branches only build | `node --test tests/dl_test.mjs` (the `/dl` guard), `npm ci && npm run build` in `site/`, then on main or a tag `wrangler pages deploy dist --project-name coderefinery --branch main` |
 

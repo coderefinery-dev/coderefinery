@@ -7,7 +7,9 @@ on:
   schedule:
     # Weekly: the ratchet job runs the mutants of the functions changed since
     # the last weekly run, survivors confirmed by the full suite, and
-    # republishes main with them (the other jobs skip schedules).
+    # republishes main with them; the verify-affected job checks the
+    # --affected selection against a whole run (the other jobs skip
+    # schedules).
     - cron: '17 3 * * 1'
   workflow_dispatch:
     inputs:
@@ -26,6 +28,10 @@ on:
         default: false
       keep:
         description: 'publish off main: keep the stores/_dryrun/ keys (for a later gate run; delete them by exact key)'
+        type: boolean
+        default: false
+      verify:
+        description: 'verify-affected job: measure HEAD --affected --verify against the newest kept main bundle before it (the weekly check of the selection; reads stores/, writes nothing)'
         type: boolean
         default: false
 
@@ -607,6 +613,113 @@ jobs:
               echo "::error::coderefinery measure could not measure (a test or the build failed: exit 2)" ;;
             *)
               tail -n 80 "$RUNNER_TEMP/gate.log"
+              echo "::error::coderefinery measure failed (exit $code)" ;;
+          esac
+          exit "$code"
+
+  verify-affected:
+    # The soundness check of the selection pull requests are gated with
+    # (docs/design-cli.md §2.2, `measure --affected --verify`; docs/release.md,
+    # "Store bundles"): HEAD measured --affected against the newest kept main
+    # bundle before it (the last merge: a pull request's size of change),
+    # then the whole suite, compared. Exit 5 is a selection miss: the
+    # selection or the carry stored a test status, coverage or footprint the
+    # whole suite does not (a tool bug, or an input the footprints cannot
+    # see: impact.full-run-on, measure.inputs); a test that differs again
+    # when re-run alone is flaky and fails nothing. Weekly (this repository
+    # only, never a fork) or a manual run with `verify`.
+    # A job of its own, on its own runner: the ratchet job's 350 minutes are
+    # its mutants step's (320), and a verify run is up to two whole
+    # --per-test runs. No mutants: verifying them adds a --mutants=all run of
+    # the same scope (14,340 sites, ~35 h on 4 workers). Read-only: it
+    # uploads nothing and never touches main/latest, main/index or
+    # main/weekly; the store is a scratch file.
+    if: (github.event_name == 'schedule' && !github.event.repository.fork) || (github.event_name == 'workflow_dispatch' && inputs.verify)
+    runs-on: ubuntu-latest
+    # the selection (one test up to the whole suite), a whole --per-test run
+    # (the push path's, under its 90 min) and a re-run of the tests that differ
+    timeout-minutes: 180
+    env:
+      R2_BUCKET: coderefinery-releases
+      WRANGLER: wrangler@4.158.0
+      MEASURE_FLAGS: --per-test
+      MEASURE_CALL: --project . --suite test -- go test -timeout 60m ./...
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # ancestry of the bundles, the change set since the baseline
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: .tool-versions
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.13.0'
+      - name: Point env.sh at this Go
+        run: echo "REPO_GOROOT_BIN=$(go env GOROOT)/bin" >> "$GITHUB_ENV"
+      - name: Build coderefinery
+        run: make build
+      - name: Baseline bundle (the newest kept main bundle before HEAD)
+        # The Cloudflare secrets go to this step only, never to the one that
+        # runs the test suite.
+        id: base
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::secrets CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID are missing (docs/release.md, Secrets): no baseline, nothing to verify"
+            exit 0
+          fi
+          get() { # get KEY FILE: 0 found, 1 missing; anything else warns and counts as missing
+            local rc=0
+            .github/stores.sh get "$1" "$2" || rc=$?
+            if [ "$rc" -gt 1 ]; then echo "::warning::could not read $1 from R2 (exit $rc)"; fi
+            return $(( rc != 0 ))
+          }
+          base=
+          if get stores/main/index "$RUNNER_TEMP/index"; then
+            while read -r c; do # newest first: the first ancestor of HEAD that is not HEAD wins
+              if [ "$c" != "$GITHUB_SHA" ] && git merge-base --is-ancestor "$c" HEAD && get "stores/$c.bundle" "$RUNNER_TEMP/base.bundle"; then
+                base=$c
+                break
+              fi
+            done < <(grep -Ex '[0-9a-f]{40}' "$RUNNER_TEMP/index")
+          fi
+          if [ -z "$base" ]; then
+            echo "::warning::no kept main bundle before HEAD: nothing to verify against"
+            exit 0
+          fi
+          echo "baseline: the main bundle of ${base::12}, $(git rev-list --count "$base"..HEAD) commit(s) before HEAD"
+          { echo "sha=$base"; echo "bundle=$RUNNER_TEMP/base.bundle"; } >> "$GITHUB_OUTPUT"
+      - name: Verify the selection (coderefinery measure --affected --verify)
+        if: steps.base.outputs.sha != ''
+        env:
+          BASE: ${{ steps.base.outputs.sha }}
+          BUNDLE: ${{ steps.base.outputs.bundle }}
+        run: |
+          source harness/env.sh
+          # a bundle is one snapshot's store, gzipped: gunzipped, it is the baseline store
+          STORE=$RUNNER_TEMP/coderefinery.db
+          gunzip -c "$BUNDLE" > "$STORE"
+          code=0
+          # shellcheck disable=SC2086 # MEASURE_FLAGS and MEASURE_CALL are word lists
+          bin/coderefinery measure --store "$STORE" $MEASURE_FLAGS --base "$BASE" --affected --verify $MEASURE_CALL \
+            > "$RUNNER_TEMP/verify.txt" 2> "$RUNNER_TEMP/verify.log" || code=$?
+          cat "$RUNNER_TEMP/verify.txt"
+          {
+            echo "### coderefinery --affected --verify (baseline: main ${BASE::12})"
+            echo '```text'
+            sed -n '/^Verify /,$p' "$RUNNER_TEMP/verify.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          case $code in
+            0) ;;
+            5) echo "::error::--affected stored what a whole run does not (exit 5): see the verify block; a selection bug, or an input it cannot see (impact.full-run-on, measure.inputs)" ;;
+            2)
+              tail -n 80 "$RUNNER_TEMP/verify.log"
+              echo "::error::coderefinery measure could not measure main (a test or the build failed: exit 2)" ;;
+            *)
+              tail -n 80 "$RUNNER_TEMP/verify.log"
               echo "::error::coderefinery measure failed (exit $code)" ;;
           esac
           exit "$code"

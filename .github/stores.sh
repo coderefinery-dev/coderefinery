@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # CI store bundles in R2 (docs/release.md, "Store bundles"), used by the
-# ratchet job of ci.yml. Every key is checked against the stores/ layout
+# ratchet job of ci.yml (and, to get bundles only, its verify-affected job). Every key is checked against the stores/ layout
 # before wrangler sees it, so nothing outside stores/ is ever written or
 # deleted, and a delete names one exact key (R2 has no wildcard delete and
 # this script never lists).
