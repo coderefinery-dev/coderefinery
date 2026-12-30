@@ -17,7 +17,7 @@ extends `docs/design-cli.md` (store, measure, impact, gates) and `docs/design-te
 | repo-wide coverage and cross-project footprints, mutation sites, worker relinking (§5.3, §8, §9.3) | Istanbul `coverage-final.json` and JaCoCo XML from an opaque command (§5.4): the contract reads `coverage.json`, `coverage.out` and `lcov.info` only |
 | `--kind`: e2e coverage apart, never in CRAP, never mutated; `only covered by e2e` (§12.6) | `$CODEREFINERY_COVERAGE_DIR` for opaque mutation workers |
 | reuse keyed by the command's sha256 and the files the stored run covered (§6.3); `@suite` ids on collision (§7) | Gradle and kaocha are checked by their command line only (neither is installed where this was built) |
-| gates (§11.3): metric gates, the finding ratchet, overrides, `--gate KEY=VALUE`, deferral of survivors and uncovered changed lines, the history fallback | test-name narrowing for JS: Vitest and Jest select whole test files |
+| gates (§11.3): metric gates, the finding ratchet, overrides, `--gate KEY=VALUE`, deferral of survivors and uncovered changed lines, the history fallback | test-name narrowing for JS: built 2026-12-30 for `--affected` (Vitest and Jest add `-t` when a selection names tests only); mutant narrowing still selects whole test files |
 | `--affected` across projects (§10) | `--renders` runs its own Vitest or Jest command from the project dir, not the call's (it stores under the call's suite) |
 | `store merge STORE... --into STORE [--base REF --gate]`, bundles as inputs (§11.3, §13.11) | §12's e2e collection (client and server coverage, per-test e2e footprints, mutation through e2e): design only, as planned |
 | history only on `--record` and decisions, schema 2, `history --suite` (§11.4) | |
@@ -471,14 +471,21 @@ the change set is computed from that commit (printed: `baseline: 3f2a1c (ancesto
 ### 10.2 Selection (design-cli §4.4 step 3, per suite)
 
 With `--affected`, the suite runs:
-- (a) tests whose **baseline footprint** touches a changed line, in any project (repo-wide footprints);
-- (b) new tests and tests in changed test files;
+- (a) tests whose **baseline footprint** touches a changed function, in any project (repo-wide
+  footprints);
+- (b) new tests and, in changed test files, the tests whose own code (or describe hooks) changed, or the
+  whole file when its imports, fixtures or setup changed;
 - (c) tests with no footprint in the baseline;
 - (d) tests using a deleted file (as built).
 
 The new coverage of the suite is the baseline's with the selected tests' footprints replaced by this
 run's (carried coverage = run ∪ carried footprints ∪ what the baseline ran outside every test, as built).
 Unselected tests' results and footprints are carried, remapped through the line map.
+
+"Changed" is read through **token digests** (design-cli §4.4 step 3, 2026-12-30): a comment, blank-line
+or whitespace edit changes no function, no test and no line a coverage tool reports, so it runs no test
+and mutates nothing, and the carry maps the moved lines through their tokens. Test files named by
+`impact.line-sensitive` (snapshots, tracebacks, line numbers) keep line digests.
 
 The suite runs **whole** (with the reason in the plan and on stderr) when:
 - the baseline holds no footprints for this (project, suite) (first run, an opaque command, a runner
@@ -489,7 +496,7 @@ The suite runs **whole** (with the reason in the plan and on stderr) when:
 
 Without `--affected`, the full suite runs: that is how main builds a baseline.
 
-Mutants: functions the change edits, in any project, that this suite covers (§9.1).
+Mutants: functions the change edits (token digests), in any project, that this suite covers (§9.1).
 
 `TestImpactSelectionIsEquivalentToAFullRun` gains the monorepo fixtures, with A2 (a change to an internal
 package that breaks a dependent's test) as the first case.
@@ -955,7 +962,7 @@ Discovery and the language plans are deleted: 5,503 lines out and 1,300 in, acro
 **Other effects:**
 - assay lists "not measured (no suite covers it)" files, with the measure-call hint. The `unmeasured` and `cannot` sections of measure's `--json` are gone (the README dropped them in P8).
 - Go mutants run the call's command (`go test ./...`), so tests in other packages kill too. The oracle already lists this.
-- The JS families narrow by whole files; test-name narrowing is **not built**.
+- The JS families narrow by whole files; test-name narrowing is **not built** (built 2026-12-30 for `--affected` selections: `-t`, design-cli §4.4 step 3).
 - `TestImpactSelectionIsEquivalentToAFullRun` and `impact_chain_e2e_test.go` were deleted here; P6 rebuilt the selection's tests on calls (`affected_e2e_test.go`).
 
 ### 13.9 P3, P4 and R2 as built, and owner answers (2026-11-12)

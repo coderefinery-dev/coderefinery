@@ -115,6 +115,13 @@ reads them as one repository:
   narrowed to the test. JS/TS and Java children are not measured, at level 0
   either. A child started with its own environment is never measured. The
   language reference says what each child needs.
+- Footprints are what `--base REF --affected` selects by. A change is judged
+  by its tokens: a comment or layout edit runs nothing; in a changed test
+  file only the tests whose own body changed run (plus new tests, and a
+  `describe()`'s tests when its hooks changed), and the whole file when its
+  imports, fixtures, setup or helpers changed. A test that asserts line
+  numbers (a snapshot of a traceback, `__LINE__`, an error's position) must
+  run when only lines moved: list its test file in `impact.line-sensitive`.
 
 ## measure --mutants (workers, canary, sites, narrowing, flaky, timeout and memory kills, attribution)
 
@@ -214,9 +221,10 @@ reads them as one repository:
   other projects' under `Tests judged only across projects`, and says that
   unique, shadowed and levels across projects are judged only under
   `complete`.
-- Modes: `--mutants` (`changed`) mutates functions whose text changed since the
-  suite's last mutants run, and re-runs a carried kill whose killing tests are
-  gone; everything else is carried (`(7 run, 0 carried)`). `--mutants=all`
+- Modes: `--mutants` (`changed`) mutates functions whose tokens changed since
+  the suite's last mutants run (a comment or whitespace edit changes nothing),
+  and re-runs a carried kill whose killing tests are gone; everything else is
+  carried (`(7 run, 0 carried)`). `--mutants=all`
   re-runs every site. `--lines <n,...>` limits the lines (implies `--mutants`).
   Sites on lines no test covers are `uncovered` and not run unless
   `--include-uncovered`.

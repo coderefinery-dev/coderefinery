@@ -113,10 +113,14 @@ var (
 // single-project footprints fixtures of R1's history (one suite "test" at
 // the root; "shared" edits a pricing function every quote test runs too).
 // The counts are the family plans' narrowing (design-monorepo §13.6, §13.8):
-// the JS families narrow by whole test file, so a selected test runs with
-// its file; go test, Maven and cargo name tests, not files, so a new or
-// changed test file runs the suite whole (a superset is safe; before R1
-// the module plans ran 4 of 8 there and ts-footprints 7 and 1).
+// the JS families narrow by test file and name (-t), so a selected test
+// runs alone; go test, Maven and cargo name tests, not files, so a test
+// file that runs whole runs the suite whole (a superset is safe; before R1
+// the module plans ran 4 of 8 there and ts-footprints 7 and 1). Changes are
+// read through token digests (design-cli §4.4): a test-only change runs the
+// edited test alone, a comment and layout edit runs nothing, a change to a
+// test file's imports runs the file, and a line-sensitive file's tests run
+// for a comment edit.
 var affectedFixtures = []affectedFixture{
 	{fixture: "monorepo-js", copy: func(t *testing.T) string { needTools(t, "node"); return copyWorkspace(t, "monorepo-js") }, flags: mutantFlag,
 		calls: []affectedCall{{"packages/core", "unit", []string{"npx", "vitest", "run"}},
@@ -125,9 +129,9 @@ var affectedFixtures = []affectedFixture{
 		changes: []affectedChange{
 			{"A2 internal package breaks a dependent", edit("packages/core/src/index.js", "Math.round(n * 100);\n}\n\nexport function percentOf",
 				"Math.round(n * 10);\n}\n\nexport function percentOf"), map[string]string{
-				"packages/core unit": "ran 3 carried 0", "apps/web unit": "ran 3 carried 0", "apps/web dom": "ran 3 carried 1"}, []string{"apps/web unit", "apps/web dom"}},
+				"packages/core unit": "ran 1 carried 2", "apps/web unit": "ran 1 carried 2", "apps/web dom": "ran 1 carried 3"}, []string{"apps/web unit", "apps/web dom"}},
 			{"test-only", edit("apps/web/test/render.dom.test.js", "renderPrice(el, 4, 2, 0);", "renderPrice(el, 4, 2, 0); // twice four"),
-				map[string]string{"packages/core unit": "reused", "apps/web unit": "ran 0 carried 3", "apps/web dom": "ran 1 carried 3"}, nil},
+				map[string]string{"packages/core unit": "reused", "apps/web unit": "ran 0 carried 3", "apps/web dom": "ran 0 carried 4"}, nil},
 			{"build file of the internal package", edit("packages/core/package.json", `"name"`, `"description": "core", "name"`),
 				map[string]string{"packages/core unit": "whole: packages/core/package.json changed (impact.full-run-on)",
 					"apps/web unit": "whole: packages/core/package.json changed", "apps/web dom": "whole: packages/core/package.json changed"}, nil},
@@ -141,7 +145,7 @@ var affectedFixtures = []affectedFixture{
 			{"shared", edit("lib/lib.go", "return math.Round(n*100) / 100", "r := math.Round(n*100) / 100\n\treturn r"), map[string]string{
 				"lib unit": "ran 1 carried 2", "svc unit": "ran 3 carried 0", "svc integration": "ran 1 carried 0"}, nil},
 			{"test-only", edit("svc/price_test.go", "!= 27 {", "!= 27.0 {"), map[string]string{
-				"lib unit": "reused", "svc unit": "ran 3 carried 0", "svc integration": "ran 0 carried 1"}, nil},
+				"lib unit": "reused", "svc unit": "ran 1 carried 2", "svc integration": "ran 0 carried 1"}, nil},
 		}},
 	{fixture: "monorepo-python", copy: func(t *testing.T) string {
 		root := copyFixture(t, "monorepo-python")
@@ -154,7 +158,7 @@ var affectedFixtures = []affectedFixture{
 			{"A2 internal package breaks a dependent", edit("core/src/mcore/__init__.py", "return round(n * 100)\n", "return round(n * 10)\n"), map[string]string{
 				"core unit": "ran 1 carried 2", "api unit": "ran 1 carried 2", "api integration": "ran 1 carried 0"}, []string{"api unit"}},
 			{"test-only", edit("api/tests/test_price.py", "== 27", "== 27.0"), map[string]string{
-				"core unit": "reused", "api unit": "ran 3 carried 0", "api integration": "ran 0 carried 1"}, nil},
+				"core unit": "reused", "api unit": "ran 1 carried 2", "api integration": "ran 0 carried 1"}, nil},
 		}},
 	{fixture: "python-footprints", copy: func(t *testing.T) string {
 		root := copyFixture(t, "python-footprints")
@@ -163,7 +167,11 @@ var affectedFixtures = []affectedFixture{
 	}, flags: mutantFlag, calls: []affectedCall{{".", "test", pytestCall}}, changes: []affectedChange{
 		{"shared", edit("src/shop/pricing.py", "            return round(total * self.vip_rate, 2)", "            rate = self.vip_rate\n            return round(total * rate, 2)"),
 			map[string]string{". test": "ran 7 carried 1"}, nil},
-		{"test-only", edit("tests/unit/test_pricing.py", "== 25", "== 25.0"), map[string]string{". test": "ran 4 carried 4"}, nil},
+		{"test-only", edit("tests/unit/test_pricing.py", "== 25", "== 25.0"), map[string]string{". test": "ran 1 carried 7"}, nil},
+		{"comment and layout", edit("src/shop/pricing.py", "        if vip:\n", "        # the VIP rate\n\n        if  vip:  # rounded\n"), map[string]string{". test": "ran 0 carried 8"}, nil},
+		{"test setup", edit("tests/unit/test_pricing.py", "import pytest\n", "import os\nimport pytest\n"), map[string]string{". test": "ran 4 carried 4"}, nil},
+		{"line-sensitive", both(lineSensitive("test_pricing.py"), edit("src/shop/pricing.py", "        if vip:\n", "        # the VIP rate\n        if vip:\n")),
+			map[string]string{". test": "ran 3 carried 5"}, nil},
 		{"rename", gitMove("tests/test_quote.py", "tests/test_quotes.py"), map[string]string{". test": "ran 4 carried 4"}, nil},
 		{"uncovered", write("src/shop/grade.py", "def grade(n):\n    if n > 90:\n        return \"a\"\n    if n > 80:\n        return \"b\"\n    if n > 70:\n        return \"c\"\n    return \"d\"\n"),
 			map[string]string{". test": "ran 1 carried 7"}, nil},
@@ -171,7 +179,11 @@ var affectedFixtures = []affectedFixture{
 	{fixture: "go-footprints", copy: copied("go-footprints", []string{"go"}), flags: mutantFlag,
 		calls: []affectedCall{{".", "test", []string{"go", "test", "./..."}}}, changes: []affectedChange{
 			{"shared", edit("pricing/pricing.go", "\treturn total, nil", "\tt := total\n\treturn t, nil"), map[string]string{". test": "ran 7 carried 1"}, nil},
-			{"test-only", edit("pricing/pricing_test.go", "!= 0 {", "!= 0.0 {"), map[string]string{". test": "ran 8 carried 0"}, nil},
+			{"test-only", edit("pricing/pricing_test.go", "!= 0 {", "!= 0.0 {"), map[string]string{". test": "ran 1 carried 7"}, nil},
+			{"comment and layout", edit("pricing/pricing.go", "\tif vip {\n", "\t// the VIP rate\n\n\tif  vip  { // rounded\n"), map[string]string{". test": "ran 0 carried 8"}, nil},
+			{"test setup", edit("pricing/pricing_test.go", "import \"testing\"\n", "import \"testing\"\n\nconst cents = 100\n"), map[string]string{". test": "ran 8 carried 0"}, nil},
+			{"line-sensitive", both(lineSensitive("pricing_test.go"), edit("pricing/pricing.go", "\tif vip {\n", "\t// the VIP rate\n\tif vip {\n")),
+				map[string]string{". test": "ran 3 carried 5"}, nil},
 			{"rename", gitMove("pricing/pricing.go", "pricing/prices.go"), map[string]string{". test": "ran 1 carried 7"}, nil},
 			{"uncovered", write("pricing/grade.go", "package pricing\n\n// Grade grades n.\nfunc Grade(n int) string {\n\tif n > 90 {\n\t\treturn \"a\"\n\t}\n\tif n > 80 {\n\t\treturn \"b\"\n\t}\n\treturn \"c\"\n}\n"),
 				map[string]string{". test": "ran 1 carried 7"}, nil},
@@ -179,11 +191,16 @@ var affectedFixtures = []affectedFixture{
 	{fixture: "ts-footprints", copy: copied("ts-footprints", []string{"node"}, "node_modules"), flags: []string{"--per-test"},
 		calls: []affectedCall{{".", "test", []string{"npx", "vitest", "run"}}}, changes: []affectedChange{
 			{"shared", edit("src/pricing.ts", "    return total;\n  }\n\n  shipping", "    const t = total;\n    return t;\n  }\n\n  shipping"),
-				map[string]string{". test": "ran 8 carried 0"}, nil},
-			{"test-only", edit("test/unit/pricing.test.ts", "price(0, false)).toBe(0);", "price(0, false)).toEqual(0);"), map[string]string{". test": "ran 4 carried 4"}, nil},
+				map[string]string{". test": "ran 7 carried 1"}, nil},
+			{"test-only", edit("test/unit/pricing.test.ts", "price(0, false)).toBe(0);", "price(0, false)).toEqual(0);"), map[string]string{". test": "ran 1 carried 7"}, nil},
+			{"comment and layout", edit("src/pricing.ts", "    if (vip) {\n", "    // the VIP rate\n\n    if  (vip)  { /* rounded */\n"), map[string]string{". test": "ran 0 carried 8"}, nil},
+			{"test setup", edit("test/unit/pricing.test.ts", "import { PricingService }", "import { QuoteService } from \"../../src/quote\";\nimport { PricingService }"),
+				map[string]string{". test": "ran 4 carried 4"}, nil},
+			{"line-sensitive", both(lineSensitive("pricing.test.ts"), edit("src/pricing.ts", "    if (vip) {\n", "    // the VIP rate\n    if (vip) {\n")),
+				map[string]string{". test": "ran 3 carried 5"}, nil},
 			{"rename", gitMove("test/quote.test.ts", "test/quotes.test.ts"), map[string]string{". test": "ran 4 carried 4"}, nil},
 			{"uncovered", write("src/grade.ts", "export function grade(n: number): string {\n  if (n > 90) {\n    return \"a\";\n  }\n  if (n > 80) {\n    return \"b\";\n  }\n  return \"c\";\n}\n"),
-				map[string]string{". test": "ran 4 carried 4"}, nil},
+				map[string]string{". test": "ran 1 carried 7"}, nil},
 		}},
 	{fixture: "java-footprints", copy: func(t *testing.T) string {
 		if !mavenAvailable(t) {
@@ -194,7 +211,7 @@ var affectedFixtures = []affectedFixture{
 		{"shared", edit("src/main/java/shop/pricing/PricingService.java", "        return total;", "        double t = total;\n        return t;"),
 			map[string]string{". test": "ran 7 carried 1"}, nil},
 		{"test-only", edit("src/test/java/shop/pricing/PricingServiceTest.java", "new PricingService().price(0, false));", "new PricingService().price(0, false), 0.0);"),
-			map[string]string{". test": "ran 8 carried 0"}, nil},
+			map[string]string{". test": "ran 1 carried 7"}, nil},
 		{"rename", both(gitMove("src/test/java/shop/quote/QuoteServiceTest.java", "src/test/java/shop/quotes/QuoteServiceTest.java"),
 			edit("src/test/java/shop/quotes/QuoteServiceTest.java", "package shop.quote;", "package shop.quotes;\n\nimport shop.quote.*;")),
 			map[string]string{". test": "ran 8 carried 0"}, nil},
@@ -214,7 +231,7 @@ var affectedFixtures = []affectedFixture{
 		return root
 	}, flags: []string{"--per-test"}, calls: []affectedCall{{".", "test", []string{"cargo", "nextest", "run", "--workspace"}}}, changes: []affectedChange{
 		{"shared", edit("src/pricing.rs", "        Ok(total)\n", "        let t = total;\n        Ok(t)\n"), map[string]string{". test": "ran 7 carried 1"}, nil},
-		{"test-only", edit("tests/quote.rs", ".items, 2)", ".items, 2usize)"), map[string]string{". test": "ran 8 carried 0"}, nil},
+		{"test-only", edit("tests/quote.rs", ".items, 2)", ".items, 2usize)"), map[string]string{". test": "ran 1 carried 7"}, nil},
 		{"rename", gitMove("tests/quote.rs", "tests/quotes.rs"), map[string]string{". test": "ran 8 carried 0"}, nil},
 		{"uncovered", both(write("src/grade.rs", "pub fn grade(n: u32) -> &'static str {\n    if n > 90 {\n        return \"a\";\n    }\n    if n > 80 {\n        return \"b\";\n    }\n    \"c\"\n}\n"),
 			func(t *testing.T, root string) {

@@ -7,6 +7,7 @@ import (
 	"github.com/coderefinery-dev/coderefinery/internal/discover"
 	"github.com/coderefinery-dev/coderefinery/internal/lang"
 	"github.com/coderefinery-dev/coderefinery/internal/syntax"
+	"github.com/coderefinery-dev/coderefinery/internal/testcode"
 )
 
 // Test files too (refine --only dups, docs/design-tests.md §7): the selection walk keeps test
@@ -77,7 +78,7 @@ func ScanTests(files []string, root string, minLines, minNodes int) ([]Entry, []
 var testPickers = map[string]func([]byte, *syntax.Node) []*syntax.Node{
 	"go":         filterNodes(goNodes, goTest),
 	"python":     filterNodes(pythonNodes, pythonTest),
-	"java":       filterNodes(javaNodes, javaTest),
+	"java":       filterNodes(javaNodes, testcode.JavaTest),
 	"rust":       rustTestNodes,
 	"typescript": jsTestNodes,
 }
@@ -101,27 +102,9 @@ func nameOf(src []byte, n *syntax.Node) string {
 	return ""
 }
 
-var goTestName = regexp.MustCompile(`^(Test|Fuzz|Example)($|[^\p{Ll}])`)
-
-func goTest(src []byte, n *syntax.Node) bool { return goTestName.MatchString(nameOf(src, n)) }
+func goTest(src []byte, n *syntax.Node) bool { return testcode.GoTestName.MatchString(nameOf(src, n)) }
 
 func pythonTest(src []byte, n *syntax.Node) bool { return strings.HasPrefix(nameOf(src, n), "test") }
-
-var javaTestAnnotation = regexp.MustCompile(`^@(\w+\.)*(Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate|Property|Theory)\b`)
-
-func javaTest(src []byte, n *syntax.Node) bool {
-	if strings.HasPrefix(nameOf(src, n), "test") {
-		return true
-	}
-	if mods := n.ChildOfType("modifiers"); mods != nil {
-		for _, m := range mods.NamedChildren() {
-			if javaTestAnnotation.MatchString(m.Text(src)) {
-				return true
-			}
-		}
-	}
-	return false
-}
 
 var rustTestAttribute = regexp.MustCompile(`^#\[\s*((\w+::)*test|rstest|test_case|quickcheck)\b`)
 
@@ -160,7 +143,7 @@ func jsTestNodes(src []byte, root *syntax.Node) []*syntax.Node {
 	var out []*syntax.Node
 	var walk func(n *syntax.Node)
 	walk = func(n *syntax.Node) {
-		if n.Type == "call_expression" && jsTestCall(src, n.ChildByFieldName("function")) {
+		if n.Type == "call_expression" && testcode.JSTestCall(src, n.ChildByFieldName("function")) {
 			if args := n.ChildByFieldName("arguments"); args != nil {
 				named := args.NamedChildren()
 				if len(named) > 0 {
@@ -177,35 +160,6 @@ func jsTestNodes(src []byte, root *syntax.Node) []*syntax.Node {
 	}
 	walk(root)
 	return out
-}
-
-// jsTestCall: the callee is it/test/specify, possibly through members and
-// calls (test.each(table), it.only, test.concurrent), none of them skip or
-// todo.
-func jsTestCall(src []byte, callee *syntax.Node) bool {
-	for callee != nil {
-		switch callee.Type {
-		case "identifier":
-			switch callee.Text(src) {
-			case "it", "test", "specify":
-				return true
-			}
-			return false
-		case "member_expression":
-			if p := callee.ChildByFieldName("property"); p != nil {
-				switch p.Text(src) {
-				case "skip", "todo":
-					return false
-				}
-			}
-			callee = callee.ChildByFieldName("object")
-		case "call_expression":
-			callee = callee.ChildByFieldName("function")
-		default:
-			return false
-		}
-	}
-	return false
 }
 
 func cljTestForm(f *Form) bool {
@@ -242,8 +196,8 @@ func TestTitles(language, text, path string) map[[2]int][]string {
 			if args == nil || len(args.NamedChildren()) == 0 {
 				continue
 			}
-			title, ok := jsTitle(src, args.NamedChildren()[0])
-			if !ok || p != fn.Parent.Parent && !jsSuiteCall(src, p.ChildByFieldName("function")) {
+			title, ok := testcode.JSTitle(src, args.NamedChildren()[0])
+			if !ok || p != fn.Parent.Parent && !testcode.JSSuiteCall(src, p.ChildByFieldName("function")) {
 				continue
 			}
 			titles = append([]string{title}, titles...)
@@ -253,34 +207,4 @@ func TestTitles(language, text, path string) map[[2]int][]string {
 		}
 	}
 	return out
-}
-
-func jsTitle(src []byte, n *syntax.Node) (string, bool) {
-	switch n.Type {
-	case "string", "template_string":
-		t := n.Text(src)
-		return t[1 : len(t)-1], len(t) >= 2
-	}
-	return "", false
-}
-
-// jsSuiteCall: describe/context/suite, through members and calls (describe.each(t)).
-func jsSuiteCall(src []byte, callee *syntax.Node) bool {
-	for callee != nil {
-		switch callee.Type {
-		case "identifier":
-			switch callee.Text(src) {
-			case "describe", "context", "suite":
-				return true
-			}
-			return false
-		case "member_expression":
-			callee = callee.ChildByFieldName("object")
-		case "call_expression":
-			callee = callee.ChildByFieldName("function")
-		default:
-			return false
-		}
-	}
-	return false
 }

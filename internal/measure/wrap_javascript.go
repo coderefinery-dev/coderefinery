@@ -36,9 +36,10 @@ func JSPerTestFiles(inv runner.Invocation) footprint.JSFiles {
 }
 
 // selectedFiles is the selection's test files relative to the call's dir
-// (testplan.NodeTestFiles: Jest gets path regexps, Mocha nothing).
+// (testplan.NodeTestFiles: Jest gets path regexps, Mocha nothing), then,
+// when it names tests only, their names (testplan.NodeTestNames).
 func selectedFiles(name string, inv runner.Invocation, sel runner.Selection) []string {
-	return testplan.NodeTestFiles(name, testrun.ModuleRel(inv.Root, inv.Dir), sel.Tests)
+	return append(testplan.NodeTestNames(name, sel.Tests), testplan.NodeTestFiles(name, testrun.ModuleRel(inv.Root, inv.Dir), sel.Tests)...)
 }
 
 // jsPlan is what every JS family's plan starts with: the tool, results

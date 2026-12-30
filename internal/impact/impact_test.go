@@ -446,17 +446,17 @@ func TestJavaProbesSharingALineCarryByTheirIndex(t *testing.T) {
 			fresh: &Fresh{Files: map[string]*FileCov{"Cli.java": {Granularity: "probe", Units: heads}}}}
 	}
 	c := carrier(head("00000000000000bb", 0, 5, 0), head("00000000000000bb", 1, 5, 0), head("00000000000000bb", 2, 9, 10))
-	got, ok, err := c.mapUnits(fv, store.BitsOf(0, 1, 2), "Cli.java", "Cli.java", f)
+	got, ok, err := c.mapUnits(fv, store.BitsOf(0, 1, 2), "Cli.java", "Cli.java", lineMap{f: f})
 	if err != nil || !ok || !reflect.DeepEqual(got, []string{"00000000000000bb:0", "00000000000000bb:1", "00000000000000bb:2"}) {
 		t.Fatalf("probes of one line: %v %v %v", got, ok, err)
 	}
 	// renumbered probes (a probe added before them): identity changed, not carried
 	c = carrier(head("00000000000000cc", 1, 5, 0), head("00000000000000cc", 2, 5, 0), head("00000000000000cc", 3, 9, 10), head("00000000000000cc", 0, 3, 0))
-	if got, ok, _ := c.mapUnits(fv, store.BitsOf(0, 1), "Cli.java", "Cli.java", f); ok {
+	if got, ok, _ := c.mapUnits(fv, store.BitsOf(0, 1), "Cli.java", "Cli.java", lineMap{f: f}); ok {
 		t.Errorf("renumbered probes must not carry: %v", got)
 	}
 	// smoke: an arc keeps its structural key (no index in its id)
-	if k, _ := keyOf(footprint.Unit{ID: "2>3", Kind: "arc", Line: 2, To: 3}, nil); k != (unitKey{kind: "arc", line: 2, to: 3}) {
+	if k, _ := keyOf(footprint.Unit{ID: "2>3", Kind: "arc", Line: 2, To: 3}, lineMap{}); k != (unitKey{kind: "arc", line: 2, to: 3}) {
 		t.Errorf("arc key %+v", k)
 	}
 }

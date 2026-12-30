@@ -20,6 +20,10 @@ func TestSelectorsNarrowEachRunnerToTheCoveringTests(t *testing.T) {
 	eq("vitest files under the module", NodeTestFiles("vitest", "web", ids), []string{"src/a.test.ts", "test/b+c.spec.js"})
 	eq("jest files as escaped regexps", NodeTestFiles("jest", "web", ids), []string{`src/a\.test\.ts`, `test/b\+c\.spec\.js`})
 	eq("mocha is never narrowed", NodeTestFiles("mocha", "web", ids), nil)
+	eq("vitest and jest name the tests", NodeTestNames("vitest", ids), []string{"-t", `(^| )(Cart adds|Cart drops|x)$`})
+	eq("a name's regexp characters are quoted", NodeTestNames("jest", []string{"a.test.js::1+1 (sum)"}), []string{"-t", `(^| )(1\+1 \(sum\))$`})
+	eq("a whole file is no name filter", NodeTestNames("vitest", append(ids, "web/test/d.test.js")), nil)
+	eq("node --test and mocha have none", NodeTestNames("node --test", ids), nil)
 	eq("surefire classes", JavaTestArgs([]string{"src/test/java/x/CalcTest.java::CalcTest::adds", "src/test/java/x/CalcTest.java::CalcTest$Inner::m",
 		"x.y.OtherTest::m"}), []string{"-Dtest=CalcTest,OtherTest", "-Dsurefire.failIfNoSpecifiedTests=false"})
 	eq("nextest exact names, every split", RustFilterArgs([]string{"tests/buf.rs::get_u8", "bytes::tests::slice"}),

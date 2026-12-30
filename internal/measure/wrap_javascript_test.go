@@ -49,6 +49,17 @@ func call(t *testing.T, root, dir, command string) runner.Invocation {
 
 func words(s string) []string { return strings.Fields(s) }
 
+// withNames puts the name filter (testplan.NodeTestNames, a regexp with
+// spaces) where $T stands in argv.
+func withNames(argv []string, pattern string) []string {
+	for i, a := range argv {
+		if a == "$T" {
+			argv[i] = pattern
+		}
+	}
+	return argv
+}
+
 // built is inv's family plan (no generic Check), its hint failing the test.
 func built(t *testing.T, inv runner.Invocation, level runner.Level, sel runner.Selection) *Plan {
 	t.Helper()
@@ -87,8 +98,8 @@ func TestWrappedVitestAppendsAfterTheUsersArguments(t *testing.T) {
 			"npx vitest run --project unit --reporter=default --reporter=junit --outputFile.junit=$R --exclude=.coderefinery/** " +
 				"--coverage --coverage.reporter=json --coverage.reporter=lcov --coverage.reportsDirectory=$C --coverage.reportOnFailure=true " +
 				"$V --coverage.experimentalAstAwareRemapping=true"},
-		{"a selection: the files as filters after the user's own", "bunx vitest run test/", runner.Level{}, sel,
-			"bunx vitest run test/ test/price.test.js test/render.dom.test.js --reporter=default --reporter=junit --outputFile.junit=$R --exclude=.coderefinery/**"},
+		{"a selection: the names (-t), then the files as filters after the user's own", "bunx vitest run test/", runner.Level{}, sel,
+			"bunx vitest run test/ -t $T test/price.test.js test/render.dom.test.js --reporter=default --reporter=junit --outputFile.junit=$R --exclude=.coderefinery/**"},
 		{"per-test with coverage (coverage-v8): no hook in the coverage run", "yarn vitest run", runner.Level{Coverage: true, PerTest: true}, runner.Selection{},
 			"yarn vitest run --reporter=default --reporter=junit --outputFile.junit=$R --exclude=.coderefinery/** " +
 				"--coverage --coverage.reporter=json --coverage.reporter=lcov --coverage.reportsDirectory=$C --coverage.reportOnFailure=true " +
@@ -100,7 +111,7 @@ func TestWrappedVitestAppendsAfterTheUsersArguments(t *testing.T) {
 			generated := filepath.Join(jsWork(inv), "footprints", "vitest.config.mjs")
 			want := strings.NewReplacer("$R", inv.Results, "$C", inv.CoverageDir, "$G", generated,
 				"$V", strings.Join(testrun.VitestRepoCoverage(root), " ")).Replace(c.want)
-			eqWrap(t, "argv", argv, words(want))
+			eqWrap(t, "argv", argv, withNames(words(want), `(^| )(price x|price y|r)$`))
 			eqWrap(t, "env", env, []string{"CI=true"})
 		})
 	}
@@ -185,8 +196,8 @@ func TestWrappedJestAppendsAfterTheUsersArguments(t *testing.T) {
 			"yarn jest --selectProjects unit --ci --reporters=default --reporters=$W --config $G"},
 		{"coverage, behind npx", "npx jest", runner.Level{Coverage: true}, runner.Selection{},
 			"npx jest --ci --reporters=default --reporters=$W --coverage --coverageReporters=json --coverageReporters=lcov --coverageDirectory=$C --config $G"},
-		{"a selection: path regexps right after --ci", "pnpm exec jest --selectProjects unit integration", runner.Level{}, sel,
-			`pnpm exec jest --selectProjects unit integration --ci __tests__/a\.test\.js test/b\.spec\.ts --reporters=default --reporters=$W --config $G`},
+		{"a selection: the names (-t), then path regexps right after --ci", "pnpm exec jest --selectProjects unit integration", runner.Level{}, sel,
+			`pnpm exec jest --selectProjects unit integration --ci -t $T __tests__/a\.test\.js test/b\.spec\.ts --reporters=default --reporters=$W --config $G`},
 		{"per-test: coverage for the babel counters, the hook in the config", "bunx jest", runner.Level{Coverage: true, PerTest: true}, runner.Selection{},
 			"bunx jest --ci --reporters=default --reporters=$W --coverage --coverageReporters=json --coverageReporters=lcov --coverageDirectory=$C --config $G"},
 		{"the user's --config value is replaced by the config wrapping it", "npx jest --config=jest.ci.config.js -i", runner.Level{}, runner.Selection{},
@@ -198,7 +209,7 @@ func TestWrappedJestAppendsAfterTheUsersArguments(t *testing.T) {
 			argv, env := p.Steps[0].Argv, p.Steps[0].Env
 			wrapper, generated := filepath.Join(jsWork(inv), "jest-junit-reporter.cjs"), filepath.Join(jsWork(inv), "jest.config.cjs")
 			want := strings.NewReplacer("$R", inv.Results, "$C", inv.CoverageDir, "$W", wrapper, "$G", generated).Replace(c.want)
-			eqWrap(t, "argv", argv, words(want))
+			eqWrap(t, "argv", argv, withNames(words(want), `(^| )(s x|z)$`))
 			eqWrap(t, "env", env, []string{"CI=true", "JEST_JUNIT_OUTPUT_FILE=" + inv.Results, "JEST_JUNIT_ADD_FILE_ATTRIBUTE=true",
 				"JEST_JUNIT_CLASSNAME={classname}", "JEST_JUNIT_TITLE={title}", "JEST_JUNIT_ANCESTOR_SEPARATOR= › ",
 				"JEST_JUNIT_REPORT_TEST_SUITE_ERRORS=true"})

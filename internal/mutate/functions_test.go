@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/coderefinery-dev/coderefinery/internal/coverage"
+	"github.com/coderefinery-dev/coderefinery/internal/digest"
 	"github.com/coderefinery-dev/coderefinery/internal/model"
 )
 
@@ -51,13 +52,13 @@ func TestPrivacyFollowsEachLanguagesRule(t *testing.T) {
 	}
 }
 
-func TestDigestHashesTheRstrippedFunctionText(t *testing.T) {
+func TestLineDigestHashesTheRstrippedFunctionText(t *testing.T) {
 	sum := sha256.Sum256([]byte("def place(x):\n    return x > 0"))
-	if got := digest(linesOf("def place(x):\n    return x > 0\n"), 1, 2); got != hex.EncodeToString(sum[:]) {
+	if got := digest.LineDigest(linesOf("def place(x):\n    return x > 0\n"), 1, 2); got != hex.EncodeToString(sum[:]) {
 		t.Fatalf("digest %s", got)
 	}
 	// Trailing whitespace (including \x1f, a Python space) does not count.
-	if digest(linesOf("def a():  \x1f\n    pass\t\n"), 1, 2) != digest(linesOf("def a():\n    pass\n"), 1, 2) {
+	if digest.LineDigest(linesOf("def a():  \x1f\n    pass\t\n"), 1, 2) != digest.LineDigest(linesOf("def a():\n    pass\n"), 1, 2) {
 		t.Fatal("rstrip must use Python's whitespace set")
 	}
 }
@@ -67,9 +68,34 @@ func TestDigestOfAFormIsTheHashOfItsFunctionHashes(t *testing.T) {
 	src := "def add(a, b):\n    return a + b\n"
 	path := writeFile(t, filepath.Join(root, "src", "demo.py"), src)
 	u := newFileUnit(src, path, root, "src/demo.py")
-	inner := digest(u.lines, 1, 2)
-	if got := u.digests()[formKey{"demo", "defn/add"}]; got != sha256Hex(inner) {
-		t.Fatalf("form digest %s, want sha256(%s)", got, inner)
+	token := u.file.Digest(digest.Lines(1, 2))
+	got := u.digests()[formKey{"demo", "defn/add"}]
+	if !digest.IsToken(token) || got != digest.Combine([]string{token}) || !digest.IsToken(got) {
+		t.Fatalf("form digest %s, want the token digest of %s", got, token)
+	}
+	// the line digests of earlier versions, which old stores hold
+	line := digest.LineDigest(u.lines, 1, 2)
+	if legacy := u.lineDigests()[formKey{"demo", "defn/add"}]; legacy != digest.SHA256(line) || digest.IsToken(legacy) {
+		t.Fatalf("line form digest %s, want sha256(%s)", legacy, line)
+	}
+}
+
+func TestACommentOrLayoutEditKeepsAFormsDigest(t *testing.T) {
+	root := tempRoot(t)
+	digestOf := func(src string) (string, string) {
+		path := writeFile(t, filepath.Join(root, "src", "demo.py"), src)
+		u := newFileUnit(src, path, root, "src/demo.py")
+		k := formKey{"demo", "defn/add"}
+		return u.digests()[k], u.lineDigests()[k]
+	}
+	base, baseLine := digestOf("def add(a, b):\n    return a + b\n")
+	commented, commentedLine := digestOf("def add(a, b):\n    # sum them\n    return a  +  b\n")
+	changed, _ := digestOf("def add(a, b):\n    return a - b\n")
+	if base != commented || base == changed {
+		t.Fatalf("token digests: base %s, commented %s, changed %s", base, commented, changed)
+	}
+	if baseLine == commentedLine {
+		t.Fatal("smoke: the line digest sees the comment")
 	}
 }
 

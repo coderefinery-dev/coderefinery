@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/coderefinery-dev/coderefinery/internal/digest"
 	"github.com/coderefinery-dev/coderefinery/internal/discover"
 	"github.com/coderefinery-dev/coderefinery/internal/store"
 )
@@ -346,7 +347,7 @@ func TestMeasureCreditsKillersAndExcludesWorkerUnstableTests(t *testing.T) {
 		t.Fatalf("funcs %+v", funcs)
 	}
 	for _, f := range funcs {
-		if f.Path != "src/demo.py" || f.Namespace != "demo" || f.Form != "defn/add" || f.Name != "add" || len(f.Digest) != 64 {
+		if f.Path != "src/demo.py" || f.Namespace != "demo" || f.Form != "defn/add" || f.Name != "add" || !digest.IsToken(f.Digest) {
 			t.Fatalf("func %+v", f)
 		}
 	}
@@ -461,8 +462,19 @@ func TestChangedModeCarriesKillsOfUnchangedFunctions(t *testing.T) {
 		t.Fatalf("an edit outside the function keeps its kills: %+v", moved.Mutants)
 	}
 
-	// editing the function re-runs all of it
-	edited := strings.Replace(shifted, "return a + b\n    return", "return a + b  # x\n    return", 1)
+	// a comment in the function keeps its token digest: still carried
+	commented := strings.Replace(shifted, "return a + b\n    return", "return a + b  # x\n    return", 1)
+	d.layers(t, commented, false)
+	kept, err := Measure(context.Background(), d.s, d.request(&demoSuite{}, ModeChanged))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kept.Carried != 2 || kept.Ran != 2 {
+		t.Fatalf("a comment changes no function: carried %d ran %d", kept.Carried, kept.Ran)
+	}
+
+	// editing the function's tokens re-runs all of it
+	edited := strings.Replace(shifted, "return a + b\n    return", "return (a + b)\n    return", 1)
 	d.layers(t, edited, false)
 	suite = &demoSuite{}
 	changed, err := Measure(context.Background(), d.s, d.request(suite, ModeChanged))

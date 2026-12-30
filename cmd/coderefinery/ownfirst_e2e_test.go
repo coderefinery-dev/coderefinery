@@ -50,7 +50,7 @@ func TestOwnProjectFirstSkipsUnchangedSitesTheOwnerKills(t *testing.T) {
 		t.Fatalf("the saving is not reported: %q", note)
 	}
 
-	editLine(t, root, "lib/lib.go", 16, "\treturn math.Round(n*100) / 100 // two decimals")
+	editLine(t, root, "lib/lib.go", 16, "\treturn (math.Round(n*100) / 100)") // a token change (a comment would change no function)
 	commitAll(t, root, "edit Round2")
 	callOK(t, root, svc...)
 	eqCall(t, "a changed Round2 runs again", svcMutants(t, root)["Round2"], []string{"killed ran by svc unit"})

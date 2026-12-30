@@ -4,8 +4,6 @@ package mutate
 // mutator/functions.py).
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"strings"
 	"unicode"
@@ -13,20 +11,14 @@ import (
 
 	"github.com/coderefinery-dev/coderefinery/internal/coverage"
 	"github.com/coderefinery-dev/coderefinery/internal/crap"
+	"github.com/coderefinery-dev/coderefinery/internal/digest"
 	"github.com/coderefinery-dev/coderefinery/internal/discover"
 	"github.com/coderefinery-dev/coderefinery/internal/model"
 )
 
 // isPySpace is Python str.isspace for one character.
-func isPySpace(r rune) bool {
-	switch r {
-	case ' ', '\t', '\n', '\v', '\f', '\r', 0x1c, 0x1d, 0x1e, 0x1f, 0x85, 0xa0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200a
-}
+func isPySpace(r rune) bool { return digest.IsPySpace(r) }
 
-func pyRstrip(s string) string { return strings.TrimRightFunc(s, isPySpace) }
 func pyLstrip(s string) string { return strings.TrimLeftFunc(s, isPySpace) }
 
 // lineWindow is source.splitlines()[start-1:end] (Python slice clamping).
@@ -42,21 +34,6 @@ func lineWindow(lines []string, start, end int) []string {
 		return nil
 	}
 	return lines[lo:hi]
-}
-
-func sha256Hex(s string) string {
-	sum := sha256.Sum256([]byte(s))
-	return hex.EncodeToString(sum[:])
-}
-
-// digest is functions.digest: sha256 of the function's lines, each rstripped.
-func digest(lines []string, start, end int) string {
-	window := lineWindow(lines, start, end)
-	parts := make([]string, len(window))
-	for i, l := range window {
-		parts[i] = pyRstrip(l)
-	}
-	return sha256Hex(strings.Join(parts, "\n"))
 }
 
 // header is functions._header: up to seven lines, lstripped, leading
@@ -205,6 +182,7 @@ type fileUnit struct {
 	language  string
 	source    string
 	lines     []string // source.splitlines()
+	file      *digest.File
 	functions []model.Function
 	private   []bool // per function
 	react     bool   // add the React operators' sites (files that import react)
@@ -213,6 +191,7 @@ type fileUnit struct {
 func newFileUnit(source, path, root, key string) *fileUnit {
 	u := &fileUnit{path: path, key: key, language: discover.LanguageOf(path), source: source}
 	u.lines = coverage.SplitLines(source)
+	u.file = digest.Parse(path, source)
 	u.functions = projectFunctions(source, path, root)
 	u.private = make([]bool, len(u.functions))
 	for i, fn := range u.functions {
@@ -269,9 +248,19 @@ func (u *fileUnit) sites() []Site {
 	return found
 }
 
-// digests is functions.form_digests: (namespace, form id) -> hash of the
-// hashes of its functions' text in (start_line, end_line) order.
-func (u *fileUnit) digests() map[formKey]string {
+// digests is functions.form_digests with token digests: (namespace, form
+// id) -> the digest of its functions' digests (digest.File.Digest: the
+// token stream's, a line digest for a file without one) in (start_line,
+// end_line) order.
+func (u *fileUnit) digests() map[formKey]string { return u.formDigests(u.file.Digest) }
+
+// lineDigests is digests over line digests (upstream's functions.digest):
+// what a store written before token digests holds (digest.Same).
+func (u *fileUnit) lineDigests() map[formKey]string {
+	return u.formDigests(func(s digest.Span) string { return u.file.LineDigest(s.StartLine, s.EndLine) })
+}
+
+func (u *fileUnit) formDigests(of func(digest.Span) string) map[formKey]string {
 	grouped := map[formKey][]model.Function{}
 	var order []formKey
 	for i, fn := range u.functions {
@@ -287,11 +276,11 @@ func (u *fileUnit) digests() map[formKey]string {
 		sortStable(fns, func(a, b model.Function) bool {
 			return a.StartLine < b.StartLine || a.StartLine == b.StartLine && a.EndLine < b.EndLine
 		})
-		var b strings.Builder
-		for _, fn := range fns {
-			b.WriteString(digest(u.lines, fn.StartLine, fn.EndLine))
+		parts := make([]string, len(fns))
+		for i, fn := range fns {
+			parts[i] = of(digest.Span{StartLine: fn.StartLine, EndLine: fn.EndLine, StartByte: fn.StartByte, EndByte: fn.EndByte})
 		}
-		out[k] = sha256Hex(b.String())
+		out[k] = digest.Combine(parts)
 	}
 	return out
 }

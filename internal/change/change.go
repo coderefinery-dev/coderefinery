@@ -43,17 +43,20 @@ func (f *File) Touches(lo, hi int) bool {
 		return true
 	}
 	for _, h := range f.Hunks {
-		if h.NewLines == 0 {
-			if h.NewStart >= lo && h.NewStart < hi { // lines removed between NewStart and NewStart+1
-				return true
-			}
-			continue
-		}
-		if h.NewStart <= hi && h.NewStart+h.NewLines-1 >= lo {
+		if h.Touches(lo, hi) {
 			return true
 		}
 	}
 	return false
+}
+
+// Touches reports whether the hunk changes a head-side line in [lo, hi],
+// or removes lines inside it.
+func (h Hunk) Touches(lo, hi int) bool {
+	if h.NewLines == 0 {
+		return h.NewStart >= lo && h.NewStart < hi // lines removed between NewStart and NewStart+1
+	}
+	return h.NewStart <= hi && h.NewStart+h.NewLines-1 >= lo
 }
 
 // MapLine maps a base-side line onto the head: ok is false when the line

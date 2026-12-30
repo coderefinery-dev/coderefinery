@@ -129,6 +129,20 @@ func (c *JSCollector) unattributed(main []*footprint.JSRaw) []footprint.JSTest {
 	return out
 }
 
+// withoutNameFilter is argv without its -t filter (an impact selection's,
+// testplan.NodeTestNames): a rerun names its own test.
+func withoutNameFilter(argv []string) []string {
+	out := make([]string, 0, len(argv))
+	for i := 0; i < len(argv); i++ {
+		if argv[i] == "-t" && i+1 < len(argv) {
+			i++
+			continue
+		}
+		out = append(out, argv[i])
+	}
+	return out
+}
+
 // alone reruns one test by itself (its file, a name pattern) into its own
 // fallback dir: Vitest through the hook; Jest, which runs concurrent tests
 // without hooks, as the coverage of the test alone minus that of its file
@@ -143,7 +157,7 @@ func (c *JSCollector) alone(i int, t footprint.JSTest) ([]*footprint.JSRaw, erro
 		name = strings.Join(t.Names, " ")
 	}
 	run := func(pattern, cov string) {
-		argv := append(append([]string(nil), c.Rerun...), "-t", pattern)
+		argv := append(withoutNameFilter(c.Rerun), "-t", pattern)
 		if c.Runner == "jest" {
 			argv = append(argv, "--coverageDirectory="+cov, "--runTestsByPath", t.File)
 		} else {

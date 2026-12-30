@@ -25,6 +25,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/coderefinery-dev/coderefinery/internal/coverage"
+	"github.com/coderefinery-dev/coderefinery/internal/digest"
 	"github.com/coderefinery-dev/coderefinery/internal/discover"
 	"github.com/coderefinery-dev/coderefinery/internal/store"
 	"github.com/coderefinery-dev/coderefinery/internal/testplan"
@@ -55,8 +56,11 @@ const (
 // its killer that kill only (a flaky test is one that fails on unmutated
 // code). 7: a run whose process tree outgrows its memory limit is a
 // <memory> kill (memguard.go). Per-test limits (limits.go) store the
-// verdicts the suite's limits store: no bump.
-const Producer = 7
+// verdicts the suite's limits store: no bump. 8: functions store token
+// digests (internal/digest): a comment or layout edit keeps a function's
+// digest, so its outcomes carry; a stored line digest is compared with
+// the head's line digest (digest.Same).
+const Producer = 8
 
 // File is one source file of the module.
 type File struct {
@@ -152,7 +156,12 @@ type Request struct {
 	// when no changed test covers it (§3.5). A site of an unchanged
 	// function the base never judged is left out (not judged), so a base
 	// without mutants mutates the changed functions only.
-	Changed     func(path string, lo, hi int) bool
+	Changed func(path string, lo, hi int) bool
+	// BaseLine maps a line of a head path's baseline version onto the
+	// head (ok false: the line changed): a site keeps its identity (its
+	// line within its function) when lines moved without changing the
+	// function's tokens (a comment added above it). nil: lines as stored.
+	BaseLine    func(path string, line int) (int, bool)
 	BaseMutants int64
 	Renames     map[string]string
 	Changes     map[string]bool
@@ -257,6 +266,7 @@ type fileSites struct {
 	unit    *fileUnit
 	sites   []Site
 	digests map[formKey]string
+	legacy  map[formKey]string // line digests: what a store written before token digests holds
 	covered []bool
 	ident   []identity
 	owner   []identity // ident numbered against the owners' runs (Request.Owners)
@@ -587,9 +597,22 @@ func (e *engine) readSites(runID int64) ([]store.Mutant, []identity, map[int64]s
 	}
 	ids := identities(len(ms), func(i int) siteKey {
 		m, f := ms[i], funcs[ms[i].Func]
-		return siteKey{f.Path, f.Namespace, f.Form, ranks[f.ID], m.Line - f.StartLine, m.Op, m.Original, m.Replacement}
+		return siteKey{f.Path, f.Namespace, f.Form, ranks[f.ID], e.baseOffset(f.Path, m.Line, f.StartLine), m.Op, m.Original, m.Replacement}
 	}, func(i int) int { return ms[i].StartByte })
 	return ms, ids, funcs, nil
+}
+
+// baseOffset is a stored site's line within its function, both lines
+// moved onto the head first (Request.BaseLine) when both map.
+func (e *engine) baseOffset(path string, line, start int) int {
+	if e.req.BaseLine != nil {
+		l, ok1 := e.req.BaseLine(path, line)
+		s, ok2 := e.req.BaseLine(path, start)
+		if ok1 && ok2 {
+			return l - s
+		}
+	}
+	return line - start
 }
 
 // loadOwners reads the owners' kills (Request.Owners): the killed sites
@@ -646,7 +669,7 @@ func (e *engine) addFile(f File) error {
 	}
 	fs.unit = unit
 	fs.sites = fs.unit.sites()
-	fs.digests = fs.unit.digests()
+	fs.digests, fs.legacy = fs.unit.digests(), fs.unit.lineDigests()
 	fs.covered = make([]bool, len(fs.sites))
 	hit, measured := e.hitLines(f)
 	if !measured && !e.req.IncludeUncovered && e.req.Coverage != 0 && len(fs.sites) > 0 {
@@ -781,15 +804,16 @@ func (e *engine) carryAndSelect() error {
 				e.out[ref] = &siteOutcome{status: store.Uncovered, set: true}
 				continue
 			}
-			digest := f.digests[formKey{s.Namespace, s.FormID}]
-			if m, ok := e.owned[f.owner[si]]; ok && e.ownedForm[f.owner[si]] == digest && (e.req.Lines == nil || e.req.Lines[s.Line]) {
+			form := formKey{s.Namespace, s.FormID}
+			unchanged := func(stored string) bool { return digest.Same(stored, f.digests[form], f.legacy[form]) }
+			if m, ok := e.owned[f.owner[si]]; ok && unchanged(e.ownedForm[f.owner[si]]) && (e.req.Lines == nil || e.req.Lines[s.Line]) {
 				o := carriedOutcome(m)
 				o.owned = true
 				e.out[ref] = o
 				continue
 			}
 			prev, had := e.prev[f.ident[si]]
-			same := had && e.prevForm[f.ident[si]] == digest
+			same := had && unchanged(e.prevForm[f.ident[si]])
 			if e.req.Changed != nil {
 				e.impactSite(ref, f, s, prev, had, same)
 				continue

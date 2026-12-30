@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/coderefinery-dev/coderefinery/internal/digest"
 	"github.com/coderefinery-dev/coderefinery/internal/store"
 )
 
@@ -188,5 +189,76 @@ func TestSiteIdentitiesAreRelativeToTheirFunction(t *testing.T) {
 	}
 	if ambiguous != 2 || matched != 0 {
 		t.Fatalf("partial repeat: %d ambiguous, %d matched; %+v", ambiguous, matched, f.ident)
+	}
+}
+
+// A comment line added inside add, above its first `+` (impact mode,
+// --base): every site keeps its identity through the change's line map
+// (Request.BaseLine), so each carries its base outcome; without the map
+// the moved sites lose theirs (left out, as sites the base never judged).
+func TestACommentInsideAFunctionKeepsItsSitesThroughTheLineMap(t *testing.T) {
+	d := newDemoStore(t, true)
+	d.cover(t, 1, 2, 3)
+	full, err := Measure(context.Background(), d.s, d.request(&demoSuite{}, ModeAll))
+	if err != nil {
+		t.Fatal(err)
+	}
+	commented := strings.Replace(addSource, "        return a + b\n", "        # both positive\n        return a + b\n", 1)
+	d.layers(t, commented, true)
+	d.cover(t, 1, 2, 4)
+	req := d.impact(&demoSuite{}, full.Run)
+	req.BaseLine = func(_ string, line int) (int, bool) {
+		if line >= 3 {
+			return line + 1, true
+		}
+		return line, true
+	}
+	suite := &demoSuite{}
+	req.Runner = suite
+	rep, err := Measure(context.Background(), d.s, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"2 > -> >=": "survived", "2 0 -> 1": "survived", "4 + -> -": "killed " + demoID("test_pos"), "5 + -> -": "uncovered"}
+	if got := outcomesByLine(rep.Mutants); !reflect.DeepEqual(got, want) || len(suite.runs) != 0 || rep.Carried != 3 {
+		t.Fatalf("carried %v (%d runs, %d carried), want %v", got, len(suite.runs), rep.Carried, want)
+	}
+	// smoke: without the line map line 4's site is no base site
+	rep, err = Measure(context.Background(), d.s, d.impact(&demoSuite{}, full.Run))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := outcomesByLine(rep.Mutants); got["4 + -> -"] != "" {
+		t.Fatalf("without BaseLine the moved site has no base outcome: %v", got)
+	}
+}
+
+// A store written before token digests holds line digests: a site whose
+// function's line digest still holds carries (digest.Same), one whose does
+// not runs.
+func TestAStoredLineDigestIsComparedWithTheHeadsLineDigest(t *testing.T) {
+	d := newDemoStore(t, false)
+	unit := newFileUnit(addSource, filepath.Join(d.root, "src", "demo.py"), d.root, "src/demo.py")
+	k := formKey{"demo", "defn/add"}
+	site := Site{Namespace: "demo", FormID: "defn/add", Line: 3}
+	id := identity{siteKey: siteKey{path: "src/demo.py", ns: "demo", form: "defn/add", line: 2}}
+	decide := func(stored string) *siteOutcome {
+		e := &engine{prev: map[identity]store.Mutant{id: {ID: 7, Outcome: store.Killed}}, prevForm: map[identity]string{id: stored},
+			owned: map[identity]store.Mutant{}, ownedForm: map[identity]string{}, out: map[siteRef]*siteOutcome{}}
+		e.files = []*fileSites{{unit: unit, sites: []Site{site}, digests: unit.digests(), legacy: unit.lineDigests(),
+			covered: []bool{true}, ident: []identity{id}, owner: []identity{{n: -1}}}}
+		if err := e.carryAndSelect(); err != nil {
+			t.Fatal(err)
+		}
+		return e.out[siteRef{0, 0}]
+	}
+	if o := decide(unit.lineDigests()[k]); o == nil || o.carried != 7 {
+		t.Fatalf("the line digest of an old store still holds: %+v", o)
+	}
+	if o := decide(unit.digests()[k]); o == nil || o.carried != 7 {
+		t.Fatalf("the token digest holds: %+v", o)
+	}
+	if o := decide(digest.SHA256("another function")); o != nil {
+		t.Fatalf("a line digest that does not hold runs the site: %+v", o)
 	}
 }

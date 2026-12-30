@@ -16,8 +16,6 @@ func set(names ...string) map[string]bool {
 }
 
 var (
-	skipTypes = set("comment", "line_comment", "block_comment", "documentation_comment", "doc_comment")
-
 	identifierTypes = set("identifier", "type_identifier", "field_identifier", "property_identifier",
 		"shorthand_property_identifier", "shorthand_property_identifier_pattern", "package_identifier")
 
@@ -67,7 +65,7 @@ func isLiteral(n *syntax.Node) bool {
 }
 
 func (z normalizer) norm(n *syntax.Node, head bool) *Value {
-	if skipTypes[n.Type] {
+	if syntax.CommentTypes[n.Type] {
 		return nil
 	}
 	if operatorTypes[n.Type] {

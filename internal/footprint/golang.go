@@ -80,9 +80,14 @@ func (m goModule) importPath(dir string) string {
 	return m.path + "/" + rel
 }
 
-func blockID(b coverage.GoBlock) string {
-	return fmt.Sprintf("%d.%d-%d.%d", b.Pos[0], b.Pos[1], b.Pos[2], b.Pos[3])
+func blockID(b coverage.GoBlock) string { return blockIDAt(b.Pos[0], b.Pos[1], b.Pos[2], b.Pos[3]) }
+
+func blockIDAt(line, col, endLine, endCol int) string {
+	return fmt.Sprintf("%d.%d-%d.%d", line, col, endLine, endCol)
 }
+
+// elseID is the id of an if's implicit else, at the if's place.
+func elseID(line, col int) string { return fmt.Sprintf("%d.%d!else", line, col) }
 
 // goElse is a derived implicit-else unit and the two blocks it comes from.
 type goElse struct {
@@ -240,7 +245,7 @@ func derivedElses(decs []branch.Point, blocks []Unit) []goElse {
 			}
 		}
 		if cond != "" && then != "" {
-			out = append(out, goElse{unit: Unit{ID: fmt.Sprintf("%d.%d!else", d.Line, d.Column), Kind: KindElse, Line: d.Line, Column: d.Column},
+			out = append(out, goElse{unit: Unit{ID: elseID(d.Line, d.Column), Kind: KindElse, Line: d.Line, Column: d.Column},
 				cond: cond, then: then})
 		}
 	}

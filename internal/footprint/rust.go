@@ -36,8 +36,10 @@ const (
 	TypeCondition = "condition" // a "branch" unit: an llvm-cov --branch condition, arm 1 true, 2 false
 )
 
-func regionID(s coverage.LlvmSpan) string {
-	return fmt.Sprintf("%d:%d-%d:%d", s[0], s[1], s[2], s[3])
+func regionID(s coverage.LlvmSpan) string { return regionIDAt(s[0], s[1], s[2], s[3]) }
+
+func regionIDAt(line, col, endLine, endCol int) string {
+	return fmt.Sprintf("%d:%d-%d:%d", line, col, endLine, endCol)
 }
 
 // rustUniverse is the measured units of one file.
@@ -231,7 +233,7 @@ func rustFileUniverse(root, rel string, units *coverage.LlvmUnits) *rustUniverse
 		if testcode.In(tests, span[0]) {
 			continue
 		}
-		for k, outcome := range []string{"t", "f"} {
+		for k, outcome := range conditionArms {
 			id := regionID(span) + "#" + outcome
 			u.ids[id] = true
 			u.file.Units = append(u.file.Units, Unit{ID: id, Kind: "branch", Type: TypeCondition, Arm: k + 1, Of: 2,
@@ -317,7 +319,7 @@ func rustCovered(m rustModule, universe map[string]*rustUniverse, units map[stri
 			}
 		}
 		for span, n := range file.Branches {
-			for k, outcome := range []string{"t", "f"} {
+			for k, outcome := range conditionArms {
 				if id := regionID(span) + "#" + outcome; n[k] > 0 && u.ids[id] {
 					c.Units = append(c.Units, id)
 				}

@@ -159,12 +159,14 @@ type MutantsRequest struct {
 	Stderr           io.Writer
 	Verbose          bool // --verbose: print each command and mutant
 	// Impact mode (--base, --mutants=changed): only functions Changed
-	// (head lines lo..hi of a file changed since the base) are mutated;
+	// (head lines lo..hi of a file changed since the base, comments and
+	// layout aside: impact.Tokens.Touches) are mutated;
 	// every other site carries its outcome from the baseline's mutants run
 	// of the suite (BaseMutants, in the call's store, 0 = none; Renames maps
 	// base paths onto the head) unless a ChangedTests test (new, or in a new or
 	// changed test file) kills or covers it.
 	Changed      func(path string, lo, hi int) bool
+	BaseLine     func(path string, line int) (int, bool) // a base line of a head path on the head (mutate.Request.BaseLine)
 	BaseMutants  int64
 	Renames      map[string]string
 	ChangedTests map[string]bool
@@ -466,6 +468,7 @@ func measureModule(ctx context.Context, s *store.Store, tree *Tree, opts Options
 		}
 		if ok {
 			mr.Impact = im.report(sel)
+			mr.Note = joinNotes(mr.Note, lineDigestNote(sel))
 		} else {
 			mr.Note = joinNotes(mr.Note, wholeNote(""))
 		}
