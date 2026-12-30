@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/coderefinery-dev/coderefinery/internal/digest"
 	"github.com/coderefinery-dev/coderefinery/internal/store"
 	"github.com/coderefinery-dev/coderefinery/internal/testutil"
 )
@@ -73,7 +74,7 @@ func TestMeasureMutantsWritesMutantsAndKillsThenCarriesThem(t *testing.T) {
 	if len(ms) != 7 || narrowed != 6 {
 		t.Fatalf("%d mutants, %d narrowed: %v", len(ms), narrowed, got)
 	}
-	if f := funcs[ms[0].Func]; f.Form == "" || len(f.Digest) != 64 {
+	if f := funcs[ms[0].Func]; f.Form == "" || !digest.IsToken(f.Digest) {
 		t.Fatalf("func rows carry the form and digest: %+v", f)
 	}
 	// measure's record line (--record) carries the mutants layer: 6 of 7 killed.

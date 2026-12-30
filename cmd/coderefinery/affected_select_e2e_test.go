@@ -61,7 +61,7 @@ func TestAffectedSelectsDependentTestsOfAChangedInternalPackage(t *testing.T) {
 	_, web := affectedRun(t, root, unit)
 	eqCall(t, "web unit picks the dependent's test of toCents", picksOf(web),
 		[]string{"apps/web/test/price.test.js::priceInCents converts the price: changes index/toCents (packages/core/src/index.js:15)"})
-	eqCall(t, "web unit runs the test's file (Vitest narrows by file), carries none", web.outcome(), "ran 3 carried 0")
+	eqCall(t, "web unit runs the test alone (Vitest narrows by file and name, -t), carries the file's others", web.outcome(), "ran 1 carried 2")
 
 	_, own := affectedRun(t, root, core)
 	if p := picksOf(own); len(p) != 1 || !strings.Contains(p[0], ": loads packages/core/src/index.js") {
@@ -72,8 +72,8 @@ func TestAffectedSelectsDependentTestsOfAChangedInternalPackage(t *testing.T) {
 	m, shared := affectedRun(t, root, dom)
 	eqCall(t, "web dom picks the shared test", picksOf(shared),
 		[]string{"apps/web/test/price.test.js::priceInCents converts the price: changes index/toCents (packages/core/src/index.js:15)"})
-	eqCall(t, "web dom carries the render test", shared.outcome(), "ran 3 carried 1")
-	if !strings.Contains(m.stderr, "affected: ran 3 of 4 tests (1 carried from the baseline") {
+	eqCall(t, "web dom runs the shared test alone, carries the others", shared.outcome(), "ran 1 carried 3")
+	if !strings.Contains(m.stderr, "affected: ran 1 of 4 tests (3 carried from the baseline") {
 		t.Errorf("stderr lacks the selection counts:\n%s", m.stderr)
 	}
 	// smoke: the head snapshot holds every test of every suite, the
