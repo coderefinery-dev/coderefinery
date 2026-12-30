@@ -310,32 +310,42 @@ func demoScriptCommand(t *testing.T, env ...string) *TestCommand {
 }
 
 // The whole engine with a real runner: line 2's >= hangs. Narrowed to its
-// covering tests it is killed at its per-test timeout (max(0.5 s, 10 x
-// 0.02 s + 3 x the canary's ~0.5 s beyond its tests), ~1.7 s), well under
-// the suite's (10 x the canary's ~0.5 s, ~5 s), and runs once; under
+// covering tests it is killed at its per-test timeout and runs once; under
 // mutants.limits suite it runs to the suite's timeout (and again when the
-// mutants' median run is a hair over the canary's: confirmLimits raises
-// the timeout past the suite's). Both store the same verdicts.
+// mutants' median run is a hair over the canary's: confirmLimits raises the
+// timeout past the suite's). Both store the same verdicts.
+//
+// No bound below depends on the machine's load: the per-test timeout's
+// extra is fixed (mutants.timeout-overhead-s 2.8 s, so 10 x 0.02 s + 2.8 s
+// = 3 s, not 3 x an overhead the canary measured under whatever load),
+// the suite's timeout is at least 10 x the script's 0.5 s sleep (5 s, over
+// 1.5 x the per-test one), and the runs are compared with their own
+// timeouts, never across the two calls' wall times. The kill stands
+// without a run at the suite's timeout while the narrowed runs, 0.5 s of
+// sleep each, end within half the per-test timeout (held, fits): 1 s of
+// slack for the load, twice their own time.
 func TestARealRunawayIsKilledAtItsPerTestTimeoutWellUnderTheSuites(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the demo suite as a script, twice")
 	}
+	const sleep, extra = 0.5, 2.8 // the script's OVERHEAD, mutants.timeout-overhead-s
+	perTest := time.Duration((10*0.02 + extra) * float64(time.Second))
 	got := map[string][][2]time.Duration{}
 	verdicts := map[string]map[string]string{}
-	took := map[string]time.Duration{}
 	for _, limits := range []string{LimitsPerTest, LimitsSuite} {
 		d := newDemoStore(t, true)
 		r := &timedRunner{CommandRunner: &CommandRunner{Stderr: &strings.Builder{}}, mark: "a >= 0"}
 		req := d.request(r, ModeAll)
+		overhead := extra
 		req.Command, req.MinTimeout, req.Limits = demoScriptCommand(t, "OVERHEAD=0.5", "RUNAWAY=a >= 0"), 0.5, limits
+		req.TimeoutOverhead = &overhead
 		started := time.Now()
 		rep, err := Measure(context.Background(), d.s, req)
 		if err != nil {
 			t.Fatal(err)
 		}
-		took[limits] = time.Since(started)
 		got[limits], verdicts[limits] = r.runs, outcomesByLine(rep.Mutants)
-		t.Logf("%s: %s, the runaway's runs (timeout, took) %v; note %s", limits, took[limits].Round(time.Millisecond), r.runs, rep.Note)
+		t.Logf("%s: %s, the runaway's runs (timeout, took) %v; note %s", limits, time.Since(started).Round(time.Millisecond), r.runs, rep.Note)
 	}
 	want := map[string]string{"2 > -> >=": "killed " + store.SentinelTimeout, "2 0 -> 1": "survived",
 		"3 + -> -": "killed " + demoID("test_pos"), "4 + -> -": "killed " + demoID("test_neg")}
@@ -346,16 +356,20 @@ func TestARealRunawayIsKilledAtItsPerTestTimeoutWellUnderTheSuites(t *testing.T)
 	if len(pt) != 1 || len(st) == 0 {
 		t.Fatalf("the runaway runs once at its per-test timeout: per-test %v suite %v", pt, st)
 	}
-	if limit, ran := pt[0][0], pt[0][1]; limit < time.Second || limit > 3*time.Second || ran > limit+time.Second {
-		t.Errorf("per-test: the runaway ran %s against a %s timeout, want about 1.7 s", ran, limit)
+	// the timeout is the formula's to the millisecond; the kill lands within 2 s of it
+	if limit, ran := pt[0][0], pt[0][1]; (limit-perTest).Abs() > time.Millisecond || ran < limit || ran > limit+2*time.Second {
+		t.Errorf("per-test: the runaway ran %s against a %s timeout, want killed at %s", ran, limit, perTest)
 	}
+	suiteFloor := time.Duration(10 * sleep * float64(time.Second))
 	for _, run := range st {
-		if limit, ran := run[0], run[1]; limit < 2*pt[0][0] || ran < limit {
-			t.Errorf("smoke: under the suite's limits the runaway ran %s against a %s timeout, over twice the per-test one", ran, limit)
+		if limit, ran := run[0], run[1]; limit < suiteFloor || limit*2 < perTest*3 || ran < limit {
+			t.Errorf("under the suite's limits the runaway ran %s against a %s timeout, want it run to a timeout of at least %s, 1.5 x the per-test one",
+				ran, limit, suiteFloor)
 		}
 	}
-	if took[LimitsSuite]-took[LimitsPerTest] < 2*time.Second {
-		t.Errorf("the per-test run took %s, the suite's %s: the runaway's suite timeout is not saved", took[LimitsPerTest], took[LimitsSuite])
+	// smoke: the per-test kill cost the runaway less than any of its runs under the suite's limits
+	if pt[0][1] >= st[0][1] {
+		t.Errorf("the runaway took %s under per-test limits, %s under the suite's: its suite timeout is not saved", pt[0][1], st[0][1])
 	}
 }
 

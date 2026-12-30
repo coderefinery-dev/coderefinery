@@ -901,11 +901,18 @@ func writeTestFile(t *testing.T, path, content string) {
 
 // Per-test limits (mutants.limits per-test, internal/mutate limits.go)
 // store what the suite's limits store: every site's outcome, sentinel,
-// killers and narrowing, with the default --min-timeout (2 s) so the
-// narrowed runs' timeouts are their own, on two workers. The footprints
-// runs of the collectors that run a process per test (go test -exec,
-// cargo nextest) store each test's peak, which sizes the runs' memory
-// limits; pytest's runs one process, so its runs keep the suite's.
+// killers and narrowing, on two workers.
+//
+// The minimum timeout is 30 s, not the default 2 s: a narrowed go test run
+// (a build and the tests) takes 1 to 1.7 s here, so its sized timeout sat
+// at the 2 s floor, and under load a run past it was a <timeout> kill the
+// confirmation kept whenever the unmutated re-run came at a quieter moment
+// (fits): a verdict of the machine's load, not of the mutant. At 30 s no
+// load decides a verdict; internal/mutate's limits_test.go sizes timeouts
+// from the tests with no bound the load moves. The footprints runs of the
+// collectors that run a process per test (go test -exec, cargo nextest)
+// store each test's peak, which sizes the runs' memory limits; pytest's
+// runs one process, so its runs keep the suite's.
 func TestPerTestLimitsJudgeLikeTheSuitesOnTheFixtures(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs each fixture's suite and its mutants twice")
@@ -949,7 +956,7 @@ func TestPerTestLimitsJudgeLikeTheSuitesOnTheFixtures(t *testing.T) {
 				t.Fatalf("%d of %d footprints test rows have a peak, want all: %v", peaked, len(tests), c.peaks)
 			}
 			req := f.req
-			req.MinTimeout, req.MaxWorkers = 0, 2
+			req.MinTimeout, req.MaxWorkers = 30, 2
 			reports := map[string]mutate.Report{}
 			for _, limits := range []string{mutate.LimitsSuite, mutate.LimitsPerTest} {
 				req.Limits, req.Key.Options = limits, `{"limits":"`+limits+`"}`
