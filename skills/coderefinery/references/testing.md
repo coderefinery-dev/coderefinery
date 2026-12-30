@@ -472,4 +472,5 @@ test, a duplicated test pair, or a logged error or swallowed failure (a logged
 warning only with `gates.findings.logged-warning: fail`); 4 a section named with `--only`, or a layer in
 config `gates.require`, was not judged; 1 usage or store error. measure: 0 ok,
 2 a test, build or tool failed (the call's data is still stored), 1 usage;
-with `--gate`, 3 and 4 as in `gates.md`.
+with `--gate`, 3 and 4 as in `gates.md`; with `--affected --verify`, 5 a
+selection miss (5 wins over 2, 3 and 4).

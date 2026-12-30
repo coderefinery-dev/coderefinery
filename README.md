@@ -750,8 +750,9 @@ the base branch for that suite (`baseline: history (store cache missing)`),
 judged for the first time, so only findings on lines the change wrote fail.
 
 Exit codes of `--gate`: 0 pass (worsened, newly judged and deferred items are
-listed), 2 a test or the build failed (it wins), 3 a gate failed, 4 a layer
-`gates.require` lists was not measured. `--json` gives every entry under
+listed), 2 a test or the build failed (it wins over 3), 3 a gate failed, 4 a
+layer `gates.require` lists was not measured (3 wins over 4), 5 a selection
+miss of `--affected --verify` (it wins over 2, 3 and 4). `--json` gives every entry under
 `sections`. The gates replaced the `diff` command and the `ratchet.*`,
 `gate.require` and `diff.base` keys, which now exit 1 naming their
 replacement. Reading a gates block, per class:

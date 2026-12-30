@@ -15,7 +15,10 @@ Where messages appear:
 - A gates block prints one row per gate; a row that could not be judged ends
   `not judged: <reason>`.
 
-Exit codes are in SKILL.md (Quality Gates). Launcher messages (exit 127) and
+Exit codes are in SKILL.md (Quality Gates): 0 ok, 1 usage, config, git or
+internal error, 2 cannot measure, 3 a gate failed, 4 not judged, 5 a
+selection miss of `measure --affected --verify`; 5 wins over 2, 3 and 4, 2
+over 3, 3 over 4. Launcher messages (exit 127) and
 `coderefinery update` messages are in `install.md`.
 
 ## Contents
