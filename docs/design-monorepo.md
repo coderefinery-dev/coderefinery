@@ -471,14 +471,21 @@ the change set is computed from that commit (printed: `baseline: 3f2a1c (ancesto
 ### 10.2 Selection (design-cli §4.4 step 3, per suite)
 
 With `--affected`, the suite runs:
-- (a) tests whose **baseline footprint** touches a changed line, in any project (repo-wide footprints);
-- (b) new tests and tests in changed test files;
+- (a) tests whose **baseline footprint** touches a changed function, in any project (repo-wide
+  footprints);
+- (b) new tests and, in changed test files, the tests whose own code (or describe hooks) changed, or the
+  whole file when its imports, fixtures or setup changed;
 - (c) tests with no footprint in the baseline;
 - (d) tests using a deleted file (as built).
 
 The new coverage of the suite is the baseline's with the selected tests' footprints replaced by this
 run's (carried coverage = run ∪ carried footprints ∪ what the baseline ran outside every test, as built).
 Unselected tests' results and footprints are carried, remapped through the line map.
+
+"Changed" is read through **token digests** (design-cli §4.4 step 3, 2026-12-30): a comment, blank-line
+or whitespace edit changes no function, no test and no line a coverage tool reports, so it runs no test
+and mutates nothing, and the carry maps the moved lines through their tokens. Test files named by
+`impact.line-sensitive` (snapshots, tracebacks, line numbers) keep line digests.
 
 The suite runs **whole** (with the reason in the plan and on stderr) when:
 - the baseline holds no footprints for this (project, suite) (first run, an opaque command, a runner
@@ -489,7 +496,7 @@ The suite runs **whole** (with the reason in the plan and on stderr) when:
 
 Without `--affected`, the full suite runs: that is how main builds a baseline.
 
-Mutants: functions the change edits, in any project, that this suite covers (§9.1).
+Mutants: functions the change edits (token digests), in any project, that this suite covers (§9.1).
 
 `TestImpactSelectionIsEquivalentToAFullRun` gains the monorepo fixtures, with A2 (a change to an internal
 package that breaks a dependent's test) as the first case.

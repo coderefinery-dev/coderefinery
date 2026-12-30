@@ -616,13 +616,25 @@ coderefinery measure --project packages/core --suite unit --base origin/main --a
   base commit into the same store. `--gate` needs `--base`; `--base` alone
   carries the baseline's other suites and judges nothing.
 - **`--affected`** runs the tests whose baseline footprint touches a changed
-  line, in any project, plus new and changed tests and tests with no
+  function, in any project, plus new and changed tests and tests with no
   footprint, and carries the others (results, footprints and coverage remapped
   through the diff). With `--mutants` only the functions the change edits are
   mutated. The suite runs whole when the baseline has no footprints for it, a
   root `measure.inputs` or `impact.full-run-on` file changed (lockfiles,
   build and test config), a runner config changed, or the command changed.
   Files matching `impact.ignore` (`**/*.md`, `docs/**`) never count.
+- **Changed means the tokens changed.** A function is compared by a digest of
+  its syntax-tree tokens, not its lines: a comment, a blank line or
+  respacing inside a covered function runs no test and no mutant, and every
+  result, footprint and coverage line is carried to where it moved. In a
+  changed test file only the tests whose own body changed run, plus new
+  tests and the tests of a `describe()` whose hooks changed (pytest
+  functions and methods, Go `TestX`, `it`/`test`, Rust `#[test]`, Java
+  `@Test`); the whole file runs when its imports, fixtures, setup or helpers
+  changed. Tests that assert line numbers (snapshots, tracebacks) opt out:
+  list their files in `impact.line-sensitive` (globs) and a comment edit in
+  code they run still runs them. Clojure, and files that do not parse,
+  compare lines.
 - **Metric gates** (`gates.coverage`, `gates.mutation`, `gates.crap`,
   `gates.duplication`: `no-drop` with `tolerance`, `min` / `max`,
   `changed-lines`) are off until configured. A call judges the suite's own
@@ -1000,6 +1012,7 @@ internal/assay      assay; internal/refine refine; internal/report text tables a
                     internal/findings finding kinds and keys; internal/export export
 internal/change     the change set from git (hunks, line map, renames)
 internal/impact     --affected: test selection and carry from the baseline
+internal/digest     token digests: what "changed" means for a function, a test, a file
 internal/gate       the gates: metric gates, the finding ratchet, deferral, the union's judgement
 internal/merge      store merge
 internal/...        crap (complexity, CRAP), dry (duplicates), mutate (sites, workers,

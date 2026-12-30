@@ -35,8 +35,15 @@ coderefinery store merge [STORE ...] --into STORE --base REF --gate [KEY=VALUE]
   head snapshot carries every other suite's runs from it, so the call sees the
   whole repository.
 - `--affected` (needs `--base`) runs only the tests whose baseline footprint
-  touches a changed line, in any project, plus new tests, tests in changed
-  test files and tests with no footprint; the others are carried. A baseline
+  touches a changed function, in any project, plus new tests, the changed
+  tests of changed test files and tests with no footprint; the others are
+  carried. Changed means the code's tokens changed: a comment, blank line or
+  respacing runs no test and mutates nothing. In a changed test file only
+  the tests whose own body changed run (and new ones, and a `describe()`'s
+  tests when its hooks changed); its imports, fixtures, setup or helpers
+  changed: the whole file runs. Tests asserting line numbers (snapshots,
+  tracebacks) opt out with `impact.line-sensitive: ["<test-file glob>"]` in
+  `.coderefinery/config.json`. A baseline
   with footprints raises the call to `--per-test`. The suite runs whole when
   the baseline has no footprints for it (its first run, an unrecognised
   command, a runner without a per-test collector), when a root

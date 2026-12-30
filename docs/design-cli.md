@@ -98,7 +98,7 @@ picks no command (design-monorepo §4–§6, §10, §11).
 | `--renders` | off | React render profile: one extra Vitest/Jest run without coverage when the project depends on react (design-react §11); it runs its own profiled command from the project dir, not the call's arguments |
 | `--repeat N` | 1 | run level 0 N times; status changes mark tests flaky |
 | `--base REF` | off | the baseline: the store's snapshot of `merge-base(HEAD, REF)`, else its newest stored ancestor, else committed history; the head snapshot carries the other suites' runs from it. Alone it only carries |
-| `--affected` | off | with `--base`: run only the tests whose baseline footprints touch changed lines, new and changed tests and tests with no footprint (§4.4 step 3); a baseline with footprints raises the call to `--per-test`. Off = the full suite (how main builds a baseline). Without `--base`: exit 1 |
+| `--affected` | off | with `--base`: run only the tests whose baseline footprints touch changed functions, new and changed tests and tests with no footprint (§4.4 step 3); changed is decided by token digests, so a comment or layout edit runs nothing; a baseline with footprints raises the call to `--per-test`. Off = the full suite (how main builds a baseline). Without `--base`: exit 1 |
 | `--gate [KEY=VALUE]` | off | with `--base`: judge this (project, suite) against `gates` (§4.5); exit 3 / 4 as §2.7. Without `--base`: exit 1 |
 | `--record` | off | append this call's history line (§4.1); nothing else in measure writes history |
 | `--fresh` | off | ignore reusable runs (input-hash reuse, carried mutants) |
@@ -436,6 +436,7 @@ rationale instead. `--set` addresses the same dotted keys. Keys and defaults:
 | `react.split` | true (callbacks own CRAP rows) | | |
 | `measure.inputs` | root lock/build files (§3.3) | `impact.ignore` | `["**/*.md","docs/**"]` |
 | `impact.full-run-on` | build files, lockfiles, test config, fixtures dirs | `paths.include` / `exclude` | `[]` / crapper's skip list |
+| `impact.line-sensitive` | `[]`: test-file globs whose tests assert lines (snapshots, tracebacks, line numbers); they are judged by line digests, so a comment or layout edit still runs them (§4.4 step 3) | | |
 | `store.keep` | 20 snapshots | `store.max-mb` / `work.max-mb` | 1024 / 4096 |
 | `store.path` | `.coderefinery/coderefinery.db` (§3.2; relative to the root) | `mutants.attribution` | `"complete"` (or `"own-project-first"`; design-monorepo §9.2). Top level only: the per-project form is not built |
 | `mutants.scope` | `"project"` (or `"covered"`: also mutate the other projects' files the suite's coverage ran; `--mutants-scope` beats it; design-monorepo §13.12) | `projects.<dir>.mutants.scope` | the same, for one project's calls; beats `mutants.scope` |
@@ -615,11 +616,22 @@ each replace their own rows); `history.branch`/`layers` (they are in the line); 
 - Carrying = a `snapshot_run` row pointing at an existing run (`carried=1`): zero copy.
 - Mutants carry per site when the function digest is unchanged **and** every killer test's key still
   exists with an unchanged test-file blob; survivors carry only when no test whose footprint covers the
-  site (no footprints: no test file of the module) changed. Everything else re-runs. A site is matched
+  site (no footprints: no test file of the module) changed. Everything else re-runs. The function digest
+  is a **token digest** (since mutants producer 8, `internal/digest`, prefixed `t1:`): sha256 over the
+  function's syntax-tree token stream from our own parsers (every leaf token's type and text, string
+  literals whole, and the tree's nesting; comments, other extras and whitespace left out), so a comment,
+  blank-line or whitespace edit keeps it, `a b` and `ab` differ, and a Python statement moved into or out
+  of a block, or a newline that ends a Go or JavaScript statement, changes it. A language without a full
+  parser (Clojure) or a file that parses with errors keeps the line digest (sha256 of the rstripped
+  lines). A stored digest is compared with the head's of its own kind (`digest.Same`): a store written
+  before token digests holds line digests, which still carry when the lines are unchanged, so old stores
+  keep working and switch to token digests as they are re-measured. A site is matched
   to its previous row by its function (path, namespace, form, rank among the form's functions), its line
   counted from the function's first line and its mutation, numbered only among equal ones on that line;
   never by which other sites the previous run stored (an impact run stores only those it judged). Equal
-  mutations on one line the previous run stored only some of match none.
+  mutations on one line the previous run stored only some of match none. In impact mode the base sites'
+  lines are first moved onto the head through the change's line map (token-aware, §4.4 step 3), so a
+  comment line added inside a function above a site keeps the site's identity.
 - Invalidation: different input hash or producer ⇒ new run; schema older ⇒ embedded migrations
   (`internal/store/migrations/NNN_name.sql`, one transaction, `user_version` bumped); schema newer ⇒ exit 1
   `store built by a newer coderefinery`; a migration script failing on the data, or a file that is not a database or
@@ -741,6 +753,34 @@ history, `ratchet.worsened` reads `gates.findings.worsened` and `gate.require` r
    changed file matches `impact.full-run-on`, is not a source file and not in `impact.ignore`, or the
    module's language has no per-test collector. Unselected tests' results and footprints are carried,
    remapped through the line map. Mutants: sites in functions whose digest changed, plus the carry rules of §3.5.
+   **Token digests** (2026-12-30, after Blood's test runner: verdicts keyed on a canonical digest of the
+   reached code): "changed" is decided once, in `impact.Tokens`, through the token streams of the base
+   and head versions of each changed file (`internal/digest`, §3.5). A function whose token digest the
+   head keeps did not change, however its lines moved. A hunk is **neutral** when every region it
+   touches (the outermost functions, and the code outside every function) has the same stream on both
+   sides and every token on its lines is paired: it changes nothing, so (b) skips it, the mutants'
+   `Changed` skips it, and its lines map onto the head through their tokens (a base line maps when its
+   tokens all sit on one head line holding no other line's tokens; token starts and ends map columns),
+   which extends `File.MapLine` for carried footprints, coverage, targets and mutant lines. A changed
+   source file whose hunks are all neutral needs no anchor: its base units and executable lines move onto
+   the head (`footprint.Remap` recomputes each unit's id from its new place; a JaCoCo probe's id names
+   its class's bytes and does not move, so Java keeps the anchor). A comment or whitespace edit inside a
+   covered function therefore runs 0 tests and 0 mutants; a line join or split runs the anchor. Rule (c)
+   applies only when code changed. **Per-test selection** in a changed test file (`impact/pertest.go`,
+   `testcode.Tests`): a test runs when its own token stream changed or it is new; the tests of a
+   `describe()` whose own code (hooks) changed run; a gone test is dropped; the file's other tests carry.
+   The whole file runs when anything else changed: imports, fixtures, helpers, module-level code, a
+   class's or a mod's own code (pytest fixtures and setup, Go's `TestMain` and helpers, JUnit
+   `@BeforeEach` and fields, Rust helpers and `mod` attributes), when a stored test cannot be mapped onto
+   its function (a generated name, a template title, two tests of one name), when the file is renamed
+   or does not parse. Per language: pytest functions and methods of `Test*` classes (a parametrize
+   decorator is the test's own code: its every case runs, by the function's node id); Go `TestX`,
+   `FuzzX`, `ExampleX` (a subtest runs with its top function); `it`/`test` calls with literal titles in
+   `describe` calls (Vitest and Jest narrow by name, `-t`, so the edited test runs alone); Rust `#[test]`
+   fns in integration test files and in a source file's test mods; Java test methods (Surefire narrows
+   by class). A test whose code did not change is no changed test for the mutants (its kills carry).
+   `impact.line-sensitive` (test-file globs) judges a matching file's tests by line digests: they run
+   for a neutral change to a function their footprint touches, and their file is compared line by line.
    Built (`internal/impact`, `measure/impact.go`), with what building it forced: (b) widens a hunk to
    every base function enclosing it (crap's readers on `git show B:path`), so a carried test never ran a
    changed function and its lines map; lines outside functions match line by line (`TestsTouching`).
