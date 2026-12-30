@@ -66,7 +66,7 @@ type VerifyReport struct {
 // VerifyMutants compares the selection's mutants run with the full one.
 type VerifyMutants struct {
 	Sites   int    `json:"sites"`   // sites of the full mutants run
-	Ran     int    `json:"ran"`     // sites the selection's run mutated
+	Ran     int    `json:"ran"`     // sites the selection's run mutated (an uncovered site is neither mutated nor carried)
 	Carried int    `json:"carried"` // sites the selection's run carried
 	Agree   int    `json:"agree"`   // of Sites, those with the selection's outcome and killers
 	Note    string `json:"note,omitempty"`
@@ -466,10 +466,17 @@ func ranges(lines []int) string {
 
 // explainer is the selection's reason for each test: what it selected and
 // why, what it carried and what the carried test's baseline footprint
-// executes, and the changed files it left out.
+// executes, and the changed files it left out. It reads the change as the
+// selection did, through token digests: a changed file whose hunks are
+// all comments and layout changed nothing, and a test of a changed test
+// file whose own code did not change carries.
 type explainer struct {
 	picks       map[string]string   // selected base test -> why
 	files       map[string]bool     // new or changed test files that ran whole
+	retested    func(string) bool   // a test whose own code changed (impact.Selection.TestChanged)
+	fileOf      map[string]string   // base test -> its test file
+	testFiles   map[string]bool     // changed test files the selection read per test
+	neutral     map[string]bool     // changed files (head paths) whose hunks changed only comments and layout
 	dropped     map[string]bool     // base tests of a deleted test file
 	base        map[string]bool     // the baseline's tests
 	footprinted map[string]bool     // base tests with a footprint
@@ -483,13 +490,22 @@ type explainer struct {
 // newExplainer reads the baseline's tests and footprints of the suite and
 // sorts the change set as the selection saw it.
 func newExplainer(ctx context.Context, in impact.Input, sel *impact.Selection) (*explainer, error) {
-	e := &explainer{picks: map[string]string{}, files: map[string]bool{}, dropped: map[string]bool{}, base: map[string]bool{},
+	e := &explainer{picks: map[string]string{}, files: map[string]bool{}, retested: sel.TestChanged, fileOf: map[string]string{},
+		testFiles: map[string]bool{}, neutral: map[string]bool{}, dropped: map[string]bool{}, base: map[string]bool{},
 		footprinted: map[string]bool{}, touches: map[string][]string{}, changed: sel.Changed}
 	for _, p := range sel.Picks {
 		e.picks[p.Key] = p.Why
 	}
 	for _, f := range sel.Files {
 		e.files[f] = true
+	}
+	for _, p := range sel.Changed {
+		if discover.IsTestFile(p) && !e.files[p] {
+			e.testFiles[p] = true
+		}
+		if in.Tokens.Neutral(p) {
+			e.neutral[p] = true
+		}
 	}
 	for _, k := range sel.Dropped {
 		e.dropped[k] = true
@@ -501,6 +517,9 @@ func newExplainer(ctx context.Context, in impact.Input, sel *impact.Selection) (
 		}
 		for _, t := range tests {
 			e.base[t.Key] = true
+			if t.File != "" {
+				e.fileOf[t.Key] = t.File
+			}
 		}
 	}
 	headOf, mine := map[string]string{}, map[string]bool{} // a changed file's base path -> its head path
@@ -571,8 +590,11 @@ func listed(paths []string) string {
 }
 
 // test is why the selection ran or carried a test (file: its test file,
-// "" when unknown).
+// "" when unknown: the baseline's).
 func (e *explainer) test(id, file string) string {
+	if file == "" {
+		file = e.fileOf[id]
+	}
 	switch {
 	case e.picks[id] != "":
 		return "selected: " + e.picks[id]
@@ -580,16 +602,35 @@ func (e *explainer) test(id, file string) string {
 		return "ran with its new or changed test file " + file
 	case e.dropped[id]:
 		return "dropped: its test file was deleted"
+	case e.retested != nil && e.retested(id):
+		return "selected: its own code changed in " + file + " (it runs with its test function)"
 	case !e.base[id]:
 		return "not in the baseline and its test file did not change: the selection runs new tests only in changed test files"
 	case len(e.changed) == 0:
 		return "carried: no change concerns the suite" + e.left()
+	case e.testFiles[file]:
+		return "carried: test body unchanged (" + file + " changed elsewhere, or only in comments and layout)" + e.left()
 	case !e.footprinted[id]:
 		return "carried: no footprint in the baseline (skipped there)" + e.left()
 	case len(e.touches[id]) == 0:
 		return "carried: its baseline footprint executes none of the changed files (" + listed(e.changed) + ")" + e.left()
 	}
-	return "carried: its baseline footprint executes " + listed(e.touches[id]) + " but none of the changed functions" + e.left()
+	var code, layout []string
+	for _, p := range e.touches[id] {
+		if e.neutral[p] {
+			layout = append(layout, p)
+		} else {
+			code = append(code, p)
+		}
+	}
+	if len(code) == 0 {
+		return "carried: only comments/whitespace changed in " + listed(layout) + e.left()
+	}
+	why := "carried: its baseline footprint executes " + listed(code) + " but none of the changed functions"
+	if len(layout) > 0 {
+		why += "; only comments/whitespace changed in " + listed(layout)
+	}
+	return why + e.left()
 }
 
 // coverage is why the selection's coverage of a file differs: the reason
@@ -706,9 +747,10 @@ func verifyMutants(ctx context.Context, s *store.Store, opts Options, req Mutant
 func (v *VerifyReport) compareMutants(before, after map[string]siteView, flaky map[string]bool) *VerifyMutants {
 	vm := &VerifyMutants{Sites: len(after)}
 	for _, m := range before {
-		if m.CarriedFrom != 0 {
+		switch {
+		case m.CarriedFrom != 0:
 			vm.Carried++
-		} else {
+		case m.Outcome != store.Uncovered:
 			vm.Ran++
 		}
 	}

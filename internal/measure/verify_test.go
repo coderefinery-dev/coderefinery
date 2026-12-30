@@ -51,6 +51,36 @@ func TestTheExplainerGivesTheSelectionsOwnReasons(t *testing.T) {
 	}
 }
 
+func TestTheExplainerGivesTheTokenDigestsReasons(t *testing.T) {
+	e := verifyExplainer()
+	e.changed = []string{"calc.py", "calc_test.py", "util.py"}
+	e.base["calc_test::c"], e.base["calc_test::d"], e.base["calc_test::e"] = true, true, true
+	e.footprinted["calc_test::c"], e.footprinted["calc_test::d"], e.footprinted["calc_test::e"] = true, true, true
+	e.fileOf = map[string]string{"calc_test::c": "calc_test.py", "calc_test::d": "calc_test.py"}
+	e.testFiles = map[string]bool{"calc_test.py": true}
+	e.retested = func(id string) bool { return id == "calc_test::d" }
+	e.neutral = map[string]bool{"util.py": true}
+	e.touches["calc_test::b"] = []string{"util.py"}
+	e.touches["calc_test::e"] = []string{"calc.py", "util.py"}
+	cases := map[string]string{
+		"calc_test::a": "selected: touches calc.py:3",
+		"calc_test::b": "carried: only comments/whitespace changed in util.py; changed outside its scope: data/rates.txt",
+		"calc_test::c": "carried: test body unchanged (calc_test.py changed elsewhere, or only in comments and layout); changed outside its scope: data/rates.txt",
+		"calc_test::d": "selected: its own code changed in calc_test.py (it runs with its test function)",
+		"calc_test::e": "carried: its baseline footprint executes calc.py but none of the changed functions; only comments/whitespace changed in util.py; changed outside its scope: data/rates.txt",
+	}
+	for id, want := range cases {
+		if got := e.test(id, ""); got != want {
+			t.Errorf("%s: %q, want %q", id, got, want)
+		}
+	}
+	// smoke: the head's own file wins over the baseline's, and a whole-run file keeps its reason
+	e.files["calc_test.py"] = true
+	if got := e.test("calc_test::c", "calc_test.py"); got != "ran with its new or changed test file calc_test.py" {
+		t.Errorf("a test file that ran whole: %q", got)
+	}
+}
+
 func TestVerifyCallsAStatusThatDiffersAgainOnTheReRunFlakyAndOneThatHoldsAMiss(t *testing.T) {
 	c := &comparison{ex: verifyExplainer(), exists: func(string) bool { return true }}
 	sel := casesRun(testresult.Case{ID: "calc_test::a", Status: testresult.Pass}, testresult.Case{ID: "calc_test::b", Status: testresult.Pass},
@@ -262,13 +292,13 @@ func TestVerifyComparesMutantsBySiteOutcomeAndKillers(t *testing.T) {
 		return out
 	}
 	before := sites(site(1, 0, store.Killed, "", "t::a"), site(2, 7, store.Survived, ""), site(3, 8, store.Killed, "", "t::a", "t::flaky"),
-		site(4, 9, store.Killed, store.SentinelTimeout), site(5, 10, store.Killed, "", "t::a"))
+		site(4, 9, store.Killed, store.SentinelTimeout), site(5, 10, store.Killed, "", "t::a"), site(7, 0, store.Uncovered, ""))
 	after := sites(site(1, 0, store.Killed, "", "t::a"), site(2, 0, store.Killed, "", "t::b"), site(3, 0, store.Killed, "", "t::a"),
-		site(4, 0, store.Survived, ""), site(6, 0, store.Uncovered, ""))
+		site(4, 0, store.Survived, ""), site(6, 0, store.Uncovered, ""), site(7, 0, store.Uncovered, ""))
 	v := newVerify("", "")
 	vm := v.compareMutants(before, after, map[string]bool{"t::flaky": true})
-	if *vm != (VerifyMutants{Sites: 5, Ran: 1, Carried: 4, Agree: 1}) {
-		t.Errorf("mutants %+v, want 5 sites, 1 ran and 4 carried by the selection, 1 agreeing", *vm)
+	if *vm != (VerifyMutants{Sites: 6, Ran: 1, Carried: 4, Agree: 2}) {
+		t.Errorf("mutants %+v, want 6 sites, 1 ran and 4 carried by the selection (the uncovered one neither), 2 agreeing", *vm)
 	}
 	carried := "carried from the baseline's mutants run: its function did not change and no changed test runs it"
 	misses := []VerifyItem{

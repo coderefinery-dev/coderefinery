@@ -383,6 +383,14 @@ func (tf *tokenFile) neutralAll() bool {
 	return len(tf.neutral) > 0
 }
 
+// Neutral reports whether the change to the head file p changed only
+// comments, whitespace and blank lines (every hunk neutral; false for a
+// file compared by lines, or added, renamed or unchanged).
+func (t *Tokens) Neutral(p string) bool {
+	tf := t.file(p)
+	return tf != nil && tf.neutralAll()
+}
+
 // lineMap maps a base file's lines and places onto the head: the change's
 // line map, and on the lines of its neutral hunks the token analysis's.
 type lineMap struct {

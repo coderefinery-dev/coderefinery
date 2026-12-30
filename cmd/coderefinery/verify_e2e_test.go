@@ -3,7 +3,8 @@ package main
 // measure --base REF --affected --verify (docs/design-cli.md §2.2), the
 // real binary on copies of the fixtures: the selection and carry of
 // --affected, then the whole suite, compared. An honest change agrees
-// (exit 0); a test reading a data file outside the suite's scope is
+// (exit 0), and so does a comment-only edit the token digests carry whole
+// (no test run, no site mutated); a test reading a data file outside the suite's scope is
 // carried by the selection and fails in the full run, a miss (exit 5) with
 // the selection's reason and the config that fixes it; a test failing once
 // is flaky, not a miss; the snapshot holds the full run either way.
@@ -115,6 +116,51 @@ func TestVerifyAgreesWithTheWholeSuiteOnAnHonestChange(t *testing.T) {
 			if code != 0 || !strings.Contains(stdout, "Verify . test: --affected against the whole suite") ||
 				!strings.Contains(stdout, "agrees: the selection stored what the whole suite stores") {
 				t.Errorf("text: exit %d\n%s", code, stdout)
+			}
+		})
+	}
+}
+
+func TestVerifyAgreesWithTheWholeSuiteWhenOnlyCommentsChanged(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs the suite and every mutant three times")
+	}
+	call := affectedCall{".", "test", []string{"go", "test", "./..."}}
+	flags := []string{"--per-test", "--mutants", "--max-workers", "2", "--min-timeout", "120"}
+	root := committedFixture(t, copied("go-footprints", []string{"go"}), nil)
+	callOK(t, root, call.args(flags...)...)
+	baseline := filepath.Join(filepath.Dir(root), "baseline.db")
+	copyStore(t, store.DBPath(root), baseline)
+	for _, tc := range []struct {
+		name   string
+		change func(*testing.T, string)
+	}{
+		// a covered function's comment and respacing: token digests say no function changed
+		{"source comment", edit("pricing/pricing.go", "\tif vip {", "\t// the VIP rate applies\n\tif vip { // rounded to cents")},
+		// a changed test file whose tests' bodies did not change: per-test selection carries them all
+		{"test file comment", edit("pricing/pricing_test.go", "func TestBigOrdersShipFree", "// free shipping from 100 on\nfunc TestBigOrdersShipFree")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			resetTo(t, root)
+			tc.change(t, root)
+			copyStore(t, baseline, store.DBPath(root))
+			m := measureRun(t, root, call.args(append([]string{"--base", "HEAD", "--affected", "--verify"}, flags...)...)...)
+			if m.code != 0 {
+				t.Fatalf("--verify: exit %d, want 0 (the full run agrees with carrying everything)\n%s\n%s", m.code, m.stdout, m.stderr)
+			}
+			v := verifyOf(t, m.stdout)
+			if !v.Compared || len(v.Misses) != 0 || len(v.Flaky) != 0 || len(v.Hints) != 0 {
+				t.Fatalf("verify: %+v, want compared with no miss, no flaky test and no hint", v)
+			}
+			if v.Selected != 0 || v.Tests == 0 || v.Carried != v.Tests || v.Agree != v.Tests {
+				t.Errorf("verify: selected %d, carried %d, agree %d of %d: want every test carried and the full run agreeing",
+					v.Selected, v.Carried, v.Agree, v.Tests)
+			}
+			if v.Mutants == nil || v.Mutants.Sites == 0 || v.Mutants.Ran != 0 || v.Mutants.Carried == 0 || v.Mutants.Agree != v.Mutants.Sites {
+				t.Errorf("verify mutants: %+v, want no site mutated, the covered ones carried, every one agreeing", v.Mutants)
+			}
+			if mod := m.doc.Sections.Modules[0]; mod.Action != "verified" || mod.Tests.Fail != 0 || mod.Tests.Pass != v.Tests {
+				t.Errorf("module %+v, want verified with the full run's %d passing tests", mod, v.Tests)
 			}
 		})
 	}

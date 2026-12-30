@@ -125,7 +125,9 @@ files, `--lines`, `--mutants-scope` and attribution, nothing carried) and compar
 - mutants, per site (`store.SiteKey`): the outcome, the killers, the sentinel.
 Every difference is a **selection miss**, listed with the selection's own reason for what it did: `selected:
 <why the selection picked it>`, `ran with its new or changed test file`, `carried: its baseline footprint executes
-none of the changed files (…)`, `carried: … executes <file> but none of the changed functions`, `carried: no
+none of the changed files (…)`, `carried: … executes <file> but none of the changed functions`, the token
+digests' `carried: only comments/whitespace changed in <file>` and `carried: test body unchanged (<test file>
+changed elsewhere, …)`, a per-test pick's `selected: its own code changed in <test file>`, `carried: no
 change concerns the suite; changed outside its scope: <file>; ignored (impact.ignore): <file>`, a mutant
 `carried from the baseline's mutants run`; a coverage difference takes the reason of the tests whose footprint
 runs its lines. The tests whose status differs run once more, alone, at level 0 (the whole suite when the

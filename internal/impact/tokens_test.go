@@ -158,8 +158,8 @@ func TestNeutralHunksMapTheirLinesAndPlacesThroughTokens(t *testing.T) {
 	head := strings.Replace(priceGo, "\tif vip {\n", "\t// the VIP rate\n\tif  vip {\n", 1)
 	tk, _ := tokenRepo(t, map[string]string{"p.go": priceGo}, map[string]string{"p.go": head})
 	tf := tk.file("p.go")
-	if tf == nil || !tf.neutralAll() {
-		t.Fatalf("a comment and a respaced condition are neutral: %+v", tf)
+	if tf == nil || !tf.neutralAll() || !tk.Neutral("p.go") || tk.Neutral("q.go") {
+		t.Fatalf("a comment and a respaced condition are neutral (an unchanged file is not): %+v", tf)
 	}
 	switch n, ok := tk.MapLine("p.go", 4); {
 	case !ok || n != 5:
@@ -182,7 +182,7 @@ func TestNeutralHunksMapTheirLinesAndPlacesThroughTokens(t *testing.T) {
 	// smoke: a token edit is a change
 	edited := strings.Replace(priceGo, "return 5", "return 6", 1)
 	tk, _ = tokenRepo(t, map[string]string{"p.go": priceGo}, map[string]string{"p.go": edited})
-	if tf = tk.file("p.go"); tf.neutralAll() || !tk.Touches("p.go", 10, 12) || tk.Touches("p.go", 3, 8) || tf.same[1] || !tf.same[0] {
+	if tf = tk.file("p.go"); tf.neutralAll() || tk.Neutral("p.go") || !tk.Touches("p.go", 10, 12) || tk.Touches("p.go", 3, 8) || tf.same[1] || !tf.same[0] {
 		t.Fatalf("Ship changed, Price did not: neutral %v same %v", tf.neutral, tf.same)
 	}
 	if _, ok := tk.MapLine("p.go", 11); ok {

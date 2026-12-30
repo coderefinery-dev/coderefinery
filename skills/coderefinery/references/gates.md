@@ -58,7 +58,8 @@ coderefinery store merge [STORE ...] --into STORE --base REF --gate [KEY=VALUE]
   and the whole suite's runs are stored. It costs the selection plus a full
   run: nightly or weekly CI, or once when you doubt a selection, not every
   pull request. Its block lists each selection miss with the selection's
-  reason, and exits 5:
+  reason (token digests' included: `carried: only comments/whitespace
+  changed in <file>`, `carried: test body unchanged (…)`), and exits 5:
 
   ```
   Verify svc unit: --affected against the whole suite (the snapshot stores the whole suite's runs)
