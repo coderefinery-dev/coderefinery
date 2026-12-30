@@ -162,18 +162,6 @@ uniform float u_damLayers;
  */
 uniform float u_damTwist;
 /**
- * @label Grid Size
- * @default 32
- * @range 12, 96
- */
-uniform float u_grid;
-/**
- * @label Grid Warp
- * @default 18
- * @range 0, 60
- */
-uniform float u_warp;
-/**
  * @label Text Shade
  * @default 0.7
  * @range 0, 1
@@ -389,13 +377,6 @@ void main(){
  vec3 col=mix(metal,hot*(0.6+0.6*diff)+u_core*spec*0.5,heat);
  col+=u_core*crackCore*heat*0.3;
  col+=u_molten*0.06*exp(-(vd.y-vd.x)*6.0)*(0.3+zone)*drain;
- vec2 g=(px+w*u_warp*2.0)/u_grid;
- vec2 gf=abs(fract(g)-0.5);
- float line=1.0-smoothstep(0.0,0.035,min(gf.x,gf.y));
- vec2 gd=abs(fract(g+0.5)-0.5);
- float node=1.0-smoothstep(0.0,0.09,length(gd));
- float gridA=line*0.05+node*0.12;
- col+=mix(vec3(0.55,0.57,0.62),u_molten,clamp(zone*1.4,0.0,1.0))*gridA*(0.4+0.8*diff+heat*1.5);
  float textMask=(1.0-smoothstep(0.1,0.62,uv.x))*smoothstep(0.08,0.25,uv.y);
  col*=1.0-u_shade*0.55*textMask;
  col*=1.0-u_shade*0.35*(1.0-smoothstep(0.0,0.18,uv.y));
