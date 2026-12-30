@@ -32,6 +32,7 @@ const (
 	ActionCarried     = "carried" // nothing to run: every test carried from the base
 	ActionWouldImpact = "would run selected"
 	ActionWouldCarry  = "would carry"
+	ActionVerified    = "verified" // --verify: ran the selection and the whole suite, stored the whole suite's runs
 )
 
 // ImpactReport is a module's selection (report and --plan).
@@ -133,6 +134,24 @@ func lineDigestNote(sel *impact.Selection) string {
 // the whole module run instead.
 func runImpact(ctx context.Context, s *store.Store, tree *Tree, opts Options, j *job, mr *ModuleReport, stderr io.Writer,
 	sel *impact.Selection, in impact.Input) error {
+	o, doc, why, err := runSelection(ctx, tree, opts, j, mr, stderr, sel, in)
+	if err != nil {
+		return err
+	}
+	if why != "" {
+		return whole(ctx, s, tree, opts, j, mr, stderr, why)
+	}
+	j.plan.Footprints = func() (*footprint.Doc, error) { return doc, nil }
+	callOutcome(tree, opts, j, mr, o)
+	return store1(ctx, s, tree, j, layerWrites(j.env, j.plan, o, newFiles(tree), j.opts), o.seconds)
+}
+
+// runSelection runs the selection (none when every test carries) and
+// merges the carried tests into its outcome and footprints: what --affected
+// stores. why, when set, is what could not be run or carried exactly: the
+// module must be measured whole instead.
+func runSelection(ctx context.Context, tree *Tree, opts Options, j *job, mr *ModuleReport, stderr io.Writer,
+	sel *impact.Selection, in impact.Input) (outcome, *footprint.Doc, string, error) {
 	var o outcome
 	fresh := &impact.Fresh{Tests: map[string]bool{}, Files: map[string]*impact.FileCov{}}
 	var doc *footprint.Doc
@@ -140,7 +159,7 @@ func runImpact(ctx context.Context, s *store.Store, tree *Tree, opts Options, j 
 		var fpErr string
 		var err error
 		if o, doc, fpErr, err = runSelected(tree, opts, j, mr, stderr); err != nil {
-			return err
+			return o, nil, "", err
 		}
 		// a layer the selected run lacks cannot be merged with the base's: the
 		// module is measured whole instead of storing the selection alone
@@ -148,11 +167,11 @@ func runImpact(ctx context.Context, s *store.Store, tree *Tree, opts Options, j 
 		// tests and no footprints, exit 0)
 		switch {
 		case o.results == nil:
-			return whole(ctx, s, tree, opts, j, mr, stderr, "the selected run wrote no results: "+joinNotes(o.resultErr, exitNote(o.exit)))
+			return o, nil, "the selected run wrote no results: " + joinNotes(o.resultErr, exitNote(o.exit)), nil
 		case o.coverage == nil:
-			return whole(ctx, s, tree, opts, j, mr, stderr, "the selected run stored no coverage: "+o.covErr)
+			return o, nil, "the selected run stored no coverage: " + o.covErr, nil
 		case doc == nil:
-			return whole(ctx, s, tree, opts, j, mr, stderr, "the selected run stored no footprints: "+fpErr)
+			return o, nil, "the selected run stored no footprints: " + fpErr, nil
 		}
 		dropFiltered(o.results, doc, sel)
 		for _, c := range o.results.Cases {
@@ -171,28 +190,26 @@ func runImpact(ctx context.Context, s *store.Store, tree *Tree, opts Options, j 
 	}
 	merged, err := impact.Carry(ctx, in, sel, fresh)
 	if err != nil {
-		return err
+		return o, nil, "", err
 	}
 	if len(merged.Unresolved) > 0 {
 		why := merged.Unresolved[0]
 		if n := len(merged.Unresolved); n > 1 {
 			why += fmt.Sprintf(" (and %d more)", n-1)
 		}
-		return whole(ctx, s, tree, opts, j, mr, stderr, why)
+		return o, nil, why, nil
 	}
 	mr.Impact.Ran, mr.Impact.Carried = impactCounts(o.results, fresh.Tests, merged.Tests)
 	if j.env.Level.Logs {
 		if o.carriedLogs, err = carriedLogs(ctx, in, merged.Tests, sel.Runs()); err != nil {
-			return err
+			return o, nil, "", err
 		}
 	}
 	merge(&o, doc, merged)
-	j.plan.Footprints = func() (*footprint.Doc, error) { return doc, nil }
 	mr.Note = joinNotes(mr.Note, fmt.Sprintf("affected: ran %d of %d %s (%d carried from the baseline %s)", mr.Impact.Ran,
 		mr.Impact.Ran+mr.Impact.Carried, plural(mr.Impact.Ran+mr.Impact.Carried, "test", "tests"), mr.Impact.Carried,
 		impact.Short(mr.Impact.Base)))
-	callOutcome(tree, opts, j, mr, o)
-	return store1(ctx, s, tree, j, layerWrites(j.env, j.plan, o, newFiles(tree), j.opts), o.seconds)
+	return o, doc, "", nil
 }
 
 // carriedLogs are the baseline's log rows of the carried tests, their

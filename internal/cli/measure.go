@@ -24,14 +24,14 @@ func init() {
 		{Name: "memory-factor", Kind: Value}, {Name: "min-memory-mb", Kind: Value}, {Name: "limits", Kind: Value}, {Name: "mutants-scope", Kind: Value},
 		{Name: "keep-raw", Kind: Bool},
 		{Name: "project", Kind: Value}, {Name: "suite", Kind: Value}, {Name: "kind", Kind: Value}, {Name: "affected", Kind: Bool},
-		{Name: "gate", Kind: OptionalList}, {Name: "record", Kind: Bool}}})
+		{Name: "verify", Kind: Bool}, {Name: "gate", Kind: OptionalList}, {Name: "record", Kind: Bool}}})
 }
 
 // callFlags are the flags of a (project, suite) call: they need --suite.
-var callFlags = []string{"project", "kind", "affected", "gate", "record"}
+var callFlags = []string{"project", "kind", "affected", "verify", "gate", "record"}
 
 const measureUsage = `Usage: coderefinery measure [--project DIR] --suite NAME [--kind unit|integration|e2e]
-                            [--base REF] [--affected] [--gate [KEY=VALUE]] [--record]
+                            [--base REF] [--affected [--verify]] [--gate [KEY=VALUE]] [--record]
                             [level and mutant flags] [path|filter ...] -- <command> [args...]
 
 Measures one suite of one project: it runs the test command after -- from the
@@ -54,6 +54,16 @@ refine --only logs lists them.
                          without --gate it only reports
   --affected             run only the tests the change since --base can affect, by
                          the baseline's per-test footprints, and carry the others
+  --verify               with --affected: also run the whole suite (and, with --mutants,
+                         every site of the same scope), compare it with the selection
+                         (test status, coverage, footprints, mutant outcomes and
+                         killers) and store the whole suite's runs. Prints the verify
+                         block; exits 5 on a selection miss, over 2, 3 and 4 (a tool
+                         bug, or an input the selection cannot see: the hints name
+                         impact.full-run-on or measure.inputs). A test that differs
+                         again when re-run alone is flaky, not a miss. Costs a full
+                         run plus the selection: for nightly CI or a periodic check,
+                         not every change
   --gate [KEY=VALUE]     judge this (project, suite) against the baseline with the
                          gates.* config (needs --base): prints the gates block and
                          exits 3 when a gate fails, 4 when a gates.require layer
@@ -185,7 +195,7 @@ func measureCall(c *Context) (*measure.Call, error) {
 		return nil, &usageError{measure.NeedsCall}
 	}
 	call := &measure.Call{Project: ".", Suite: suite, Kind: f["kind"], Command: c.Command,
-		Affected: f["affected"] == "true", Record: f["record"] == "true"}
+		Affected: f["affected"] == "true", Verify: f["verify"] == "true", Record: f["record"] == "true"}
 	if v, given := f["project"]; given {
 		call.Project = path.Clean(filepath.ToSlash(v)) // apps/web/ and ./apps/web name apps/web
 	}

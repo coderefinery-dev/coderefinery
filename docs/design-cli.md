@@ -99,6 +99,7 @@ picks no command (design-monorepo §4–§6, §10, §11).
 | `--repeat N` | 1 | run level 0 N times; status changes mark tests flaky |
 | `--base REF` | off | the baseline: the store's snapshot of `merge-base(HEAD, REF)`, else its newest stored ancestor, else committed history; the head snapshot carries the other suites' runs from it. Alone it only carries |
 | `--affected` | off | with `--base`: run only the tests whose baseline footprints touch changed functions, new and changed tests and tests with no footprint (§4.4 step 3); changed is decided by token digests, so a comment or layout edit runs nothing; a baseline with footprints raises the call to `--per-test`. Off = the full suite (how main builds a baseline). Without `--base`: exit 1 |
+| `--verify` | off | with `--affected`: the soundness check of the selection (below). Without `--affected`, or with `--plan` or `--fresh`: exit 1 |
 | `--gate [KEY=VALUE]` | off | with `--base`: judge this (project, suite) against `gates` (§4.5); exit 3 / 4 as §2.7. Without `--base`: exit 1 |
 | `--record` | off | append this call's history line (§4.1); nothing else in measure writes history |
 | `--fresh` | off | ignore reusable runs (input-hash reuse, carried mutants) |
@@ -110,6 +111,61 @@ picks no command (design-monorepo §4–§6, §10, §11).
 | `--limits per-test\|suite` | `mutants.limits` (per-test) | per-test: a mutant run narrowed to its covering tests gets limits sized from those tests (below); suite: every run gets the whole suite's, as before per-test limits |
 | `--keep-raw` | off | keep raw tool reports under `.coderefinery/work/raw/` |
 | `--test-command`, `--changed`, `--base-bundle` | – | **removed** (unknown flags, exit 1): `-- <command>` replaces `--test-command`, `--base HEAD --affected` replaces `--changed`, `--store` replaces the bundle |
+
+**`--affected --verify`** (2026-12-30; Blood's `BLOOD_VERIFY`, which recomputes every cached verdict and fails
+on a mismatch). The call runs the `--affected` selection and carry as always, keeps the merged outcome in memory,
+then runs the whole suite at the same level (and, with `--mutants`, `--mutants=all` of the same scope: the same
+files, `--lines`, `--mutants-scope` and attribution, nothing carried) and compares the two:
+- per test: status (pass, fail, skip, error), and tests one side lacks; parent rows (Go tests holding subtests)
+  are left out;
+- footprints, where both sides hold the test's and its status agrees: the lines it executed, per file;
+- coverage, per file: the hit lines, and the executable lines where both sides hold the tool's (a parser's
+  lines yield to a tool's: the union rules of `internal/stats`); a file one side lacks has no hit lines there;
+  only files the store keeps count (in the tree, not under `.coderefinery/`, in the footprint universe);
+- mutants, per site (`store.SiteKey`): the outcome, the killers, the sentinel.
+Every difference is a **selection miss**, listed with the selection's own reason for what it did: `selected:
+<why the selection picked it>`, `ran with its new or changed test file`, `carried: its baseline footprint executes
+none of the changed files (…)`, `carried: … executes <file> but none of the changed functions`, `carried: no
+change concerns the suite; changed outside its scope: <file>; ignored (impact.ignore): <file>`, a mutant
+`carried from the baseline's mutants run`; a coverage difference takes the reason of the tests whose footprint
+runs its lines. The tests whose status differs run once more, alone, at level 0 (the whole suite when the
+runner cannot narrow; beside the full run's reports): one whose status there differs from the full run's is
+**flaky**, listed apart, stored flaky on the full run's results (as `--repeat` stores one), and fails nothing;
+a footprint or coverage difference only flaky tests account for is flaky too. A mutant whose killers differ
+only by flaky tests (the mutants runs' flaky rows, the store's, the verify re-run's) or whose kill is a
+`<timeout>` or `<memory>` sentinel (load-bound) is flaky likewise (`confirmKills` already credits no flaky test).
+The snapshot stores the **full run**, never the selection: the selection is never written, and the full mutants
+run has the selection's run key, so it replaces that run. `--verify` never reuses a stored run (inputs
+unchanged): it measures the selection and the whole suite. When no selection runs (no baseline, the suite runs
+whole for a reason in the note, the selection fell back to a whole run) there is nothing to compare: the
+section says why (`compared: false`), and the call exits as without `--verify`.
+A miss means the selection, or the carry, is unsound for this change: a tool bug, or an input the footprints
+cannot see (a data file a test reads). The block's hints name each changed file no baseline footprint executes
+with its fix: outside the suite's scope → `measure.inputs` (every suite then runs whole when it changes; it
+also joins the input hash); in it → `impact.full-run-on`; matched by `impact.ignore` → out of the ignore list
+first. With no such file the hint says to report a selection bug. When the whole suite's results run has the
+baseline's run key (no input the hash folds changed), a hint says so: a plain `measure` reuses the baseline's
+runs on this tree, and storing the full run replaced them in the baseline snapshot (`store.Tx.NewRun`). Exit 5
+on a miss (§2.7). Text: the verify block after the notes:
+
+```
+Verify svc unit: --affected against the whole suite (the snapshot stores the whole suite's runs)
+  tests: selected 0, carried 4; the full run agrees on 3 of 4 (selection 0.0s, full run 0.6s)
+  1 selection miss:
+    test example.com/mono/svc::TestTheRatesFileHoldsTheVATRate: fail in the full run, pass in the selection (re-run alone: fail)
+      why: carried: no change concerns the suite; changed outside its scope: data/rates.txt
+  hint: data/rates.txt changed outside the suite's scope: if a test reads it, list it in measure.inputs (every suite then runs whole when it changes)
+  hint: the whole suite's inputs hash as the baseline's: no input the hash folds changed, so a plain measure reuses the baseline's runs on this tree (and this run replaced them in the baseline snapshot); measure.inputs folds a file into the hash
+```
+
+`--json`: `sections.verify` = `{compared, note?, selected, carried, tests, agree, mutants?: {sites, ran, carried,
+agree, note?}, misses: [{kind: test|footprint|coverage|mutant, name, differs, why}], flaky: [same], hints?,
+selection_seconds, full_seconds}`; the call's module row has action `verified`. **Cost**: the selection plus
+a full run (plus a full mutants run with `--mutants`), and a re-run of the tests that differ: a check for
+nightly CI or a periodic run (this repository's weekly `verify` job, docs/release.md), not for every change.
+Proven: `TestVerify*` (cmd/coderefinery/verify_e2e_test.go: an honest change agrees on go-footprints with
+mutants, python-footprints and ts-footprints; a test reading `data/rates.txt` outside monorepo-go's `svc` is a
+miss with its reason and hint, and the snapshot equals a full run's; a test failing once is flaky).
 
 Every call, at any level, also keeps what its passing tests logged on its results run (the reporters keep passing
 tests' output; §2.4, "Logged errors") and prints one count line per call; a mutants run never records any.
@@ -408,14 +464,22 @@ also list the test files no stored suite ran (`Not run by any suite`, advice; de
 | 2 | cannot measure: a test or build failed, the runner wrote no results, or a required tool/plugin is missing (one line names what to install). The call's data is still stored. `store merge --gate`: a merged suite failed |
 | 3 | gate failed: an unaccepted finding at/over threshold; `measure --gate` / `store merge --gate`: a metric gate or the finding ratchet failed |
 | 4 | not judged: a layer listed in `gates.require` is missing or stale, or a section named in `--only` |
+| 5 | `measure --affected --verify`: a selection miss, the selection stored something the whole suite does not (§2.2) |
 
-`stats` exits 0 or 1 only: it never gates. The codes do not change with gates. Precedence when several apply: 2 over 3 (a failing suite is fixed
-first; its data is still stored and judged), 3 over 4. A deferred item (§4.5) never changes the code of
+`stats` exits 0 or 1 only: it never gates. The codes do not change with gates. Precedence when several apply: 5 over
+2, 3 and 4 (a miss means a plain `--affected` run of the same change gates on wrong data, a failing test it
+missed included: every other verdict of the call is suspect until it is fixed; the full run's failures are still
+stored and printed), 2 over 3 (a failing suite is fixed
+first; its data is still stored and judged), 3 over 4. 5 is a code of its own rather than 3: a gate failure is
+the change's fault and a miss is the tool's or its config's (an input the selection cannot see), so a CI job
+must tell them apart. A deferred item (§4.5) never changes the code of
 the call that deferred it. The help of each command still says "other modules are still stored" on exit
 2; the call's runs are what is stored.
 
 Text on stdout (tables, worst first, each finding with its short id); progress and test output on stderr.
-Machine format **JSON** (`--json`: `{"schema":1,"command","snapshot","sections","findings","not_judged"}`), not
+Machine format **JSON** (`--json`: `{"schema":1,"command","snapshot","sections","findings","not_judged"}`; measure's
+sections are `modules`, `carried` for a call's head snapshot, `verify` with `--verify` (§2.2) and `gates` with
+`--gate`), not
 EDN: encoding/json reads and writes it, jq/CI/the site read it, and config, history, decisions share it.
 
 ### 2.8 Config: `.coderefinery/config.json` (committed, optional)

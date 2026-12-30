@@ -8,8 +8,9 @@ import (
 	"github.com/coderefinery-dev/coderefinery/internal/report"
 )
 
-// design-cli §2.7: 2 (cannot measure) wins over 3 (a gate failed), 3 over
-// 4 (not judged); without --gate the measure exit stands.
+// design-cli §2.7: 5 (measure --verify found a selection miss) wins over
+// every gate, 2 (cannot measure) over 3 (a gate failed), 3 over 4 (not
+// judged); without --gate the measure exit stands.
 func TestExitTwoBeatsThreeBeatsFour(t *testing.T) {
 	failed := &Verdict{Ratchet: &Outcome{Regressions: 1}, Missing: []string{"mutants"}}
 	failed.Exit = failed.exit()
@@ -31,6 +32,8 @@ func TestExitTwoBeatsThreeBeatsFour(t *testing.T) {
 		{"a no-drop not judged, its layer not required", 0, clean, 0},
 		{"a no-drop not judged, its layer required", 0, required, 4},
 		{"a failing suite beats a failed gate", 2, failed, 2},
+		{"a selection miss beats a failed gate", 5, failed, 5},
+		{"a selection miss beats a missing layer", 5, blocked, 5},
 		{"no --gate", 2, nil, 2},
 		{"no --gate, measured", 0, nil, 0},
 	}

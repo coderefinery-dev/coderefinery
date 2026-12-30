@@ -26,6 +26,7 @@ const (
 	ExitCannot    = 2 // cannot measure: a test or build failed, no results, a tool missing
 	ExitGate      = 3 // gate failed: an unaccepted finding at/over threshold (measure --gate: a regression)
 	ExitNotJudged = 4 // a layer listed in gates.require is missing or stale
+	ExitVerify    = 5 // measure --verify: the --affected selection stored something the whole suite does not
 )
 
 // Exit maps what a command judged onto its exit code. reportOnly

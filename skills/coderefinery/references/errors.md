@@ -95,6 +95,9 @@ From `.coderefinery/config.json`, `--config FILE`, `--set KEY=VALUE` or
 | `--project "<dir>" is not a dir under the root` | 1 | Run from elsewhere, or a typo. | Run from the repository root; `--project` is relative to it. |
 | `--kind needs unit, integration or e2e, got "<v>"` | 1 | | Leave `--kind` out to infer per file. |
 | `--affected needs --base REF` | 1 | | `--base HEAD~1 --affected` (The loop) or `--base origin/<target>`. |
+| `--verify needs --affected (and --base REF): it checks the selection against a run of the whole suite` | 1 | | Add `--base REF --affected`, or drop `--verify`. |
+| `--verify runs the selection and the whole suite; --plan runs nothing: drop one` | 1 | | `--plan` shows the selection without `--verify`. |
+| `--verify with --fresh: --fresh runs the suite whole, so there is no selection to verify: drop one` | 1 | | |
 | `--gate needs --base REF: the gates judge the call against the baseline` | 1 | | Add `--base origin/<target>`. |
 | `--kind e2e is never mutated: drop --mutants (and --lines)` | 1 | | Mutate a unit or integration suite. Never declare e2e to skip mutants. |
 | `--per-test needs coverage: drop --no-coverage` | 1 | | |
@@ -167,6 +170,22 @@ cannot judge what was not measured.
 | `affected: the suite runs whole: <why>` | A full run instead of a selection: `the baseline has no run of this suite`, `an opaque command is never trimmed`, `the command differs from the baseline run's (a changed command is a new run)`, `<file> changed (a root lockfile or workspace manifest runs every suite whole)`, `--fresh measures it whole`. | Nothing; keep each suite's command the same between runs. |
 | `affected: the baseline has per-test footprints of the suite: measuring at --per-test` | The call is raised to `--per-test`. | Nothing. |
 | `baseline: no snapshot of <commit> in the store: the other suites are carried by their input hash` | `--base` without a stored base snapshot. | Nothing; gates then use history (`gates.md`, No baseline in the store). |
+
+`--verify` (`--affected --verify`) prints these on stderr and its block on stdout:
+
+| message | exit | meaning | do |
+|---|---|---|---|
+| `verify: ran the whole suite too; the snapshot stores its runs` | | The call's note: the stored runs are the whole suite's, never the selection's. | Nothing. |
+| `verify: the full run agrees on <n> of <m> tests` | 0 | The selection stored what the whole suite stores. | Nothing. |
+| `verify: <n> selection miss(es) (see the verify block)` | 5 | A test status, footprint, coverage line or mutant outcome the selection stored differs from the whole suite's. Each line names it, what differs (the full run's side first) and why the selection did what it did (`selected: …`, `carried: its baseline footprint executes none of the changed files (…)`, `carried: no change concerns the suite; changed outside its scope: <file>`, `carried from the baseline's mutants run`). | Follow the hint (`gates.md`, `--verify`). |
+| `hint: <file> changed outside the suite's scope: if a test reads it, list it in measure.inputs …` | 5 | No footprint executes the file and it is outside the project and the dirs its coverage runs. | Add it to `measure.inputs` if a test reads it. |
+| `hint: <file> changed and no baseline footprint executes it: if a test reads it, list it in impact.full-run-on` | 5 | A file in the suite's scope only read, never executed (fixtures, golden files, `testdata/*.go`). | Add a glob for it to `impact.full-run-on`. |
+| `hint: <file> changed and impact.ignore matches it: …` | 5 | A test reads a file the selection ignores (`**/*.md`, `docs/**`). | Take it out of `impact.ignore`, then list it in `impact.full-run-on`. |
+| `hint: no changed file escaped the baseline footprints: this is a selection bug; …` | 5 | Nothing in the config explains the miss. | Report it with `measure ... --json`'s `verify` section. Do not drop `--affected` silently. |
+| `hint: the whole suite's inputs hash as the baseline's: …` | 5 | The missed input is not in the input hash either: a plain `measure` reuses the baseline's runs on this tree. | `measure.inputs` fixes both. |
+| `flaky (not misses: they differ again when re-run)` (block) | | A test whose status differed and differed again from the full run when re-run alone (or a footprint or coverage difference only such tests explain; a mutant whose killers differ only by flaky tests, or a `<timeout>` / `<memory>` kill). Stored flaky. | Fix the test; it fails nothing. |
+| `no selection to verify: the suite ran whole (<why>)` / `… it fell back to a whole run (<why>)` | as without `--verify` | No selection ran, so nothing was compared. | Nothing; the reasons are those of `affected: the suite runs whole`. |
+| `nothing to compare: the whole suite wrote no results (<why>)` | 2 | | Fix the run (measure: cannot measure). |
 
 ## measure: mutants
 
